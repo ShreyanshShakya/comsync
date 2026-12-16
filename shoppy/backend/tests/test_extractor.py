@@ -543,11 +543,6 @@ class TestLLMToRuleMerging:
                     assert result.quantity is None
                     assert result.unit is None
                     assert result.clarification is not None
-                    assert result.intent == IntentType.UNKNOWN
-                    assert result.product_name is None
-                    assert result.quantity is None
-                    assert result.unit is None
-                    assert result.clarification is not None
                     assert "Conflicting" in result.clarification or "conflicting" in result.clarification.lower()
 
     @pytest.mark.asyncio
@@ -580,7 +575,12 @@ class TestLLMToRuleMerging:
                     )
                     
                     result = await extract_intent("sell 5 kg rice")
-                    # Should not silently pick one
+                    # A product disagreement must not expose executable fields.
+                    assert result.intent == IntentType.UNKNOWN
+                    assert result.product_name is None
+                    assert result.quantity is None
+                    assert result.unit is None
+                    assert result.clarification is not None
                     assert "Conflicting" in result.clarification or "conflicting" in result.clarification.lower()
 
     @pytest.mark.asyncio
