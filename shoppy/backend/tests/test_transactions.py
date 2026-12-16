@@ -45,7 +45,6 @@ class TestRecordSale:
     @pytest.mark.asyncio
     async def test_record_sale_calculates_amount_correctly(self, seeded_db):
         """Test that sale amount is calculated using selling price."""
-        product = await find_product_by_name("Rice")  # Price: 60/kg
         result = await record_sale("Rice", 5, "kg")
 
         assert result.success
