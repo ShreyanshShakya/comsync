@@ -131,7 +131,7 @@ def register_error_handlers(app: FastAPI) -> None:
     async def validation_exception_handler(request: Request, exc: RequestValidationError):
         logger.warning(f"Validation error: {exc.errors()}")
         return create_error_response(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             message="Invalid request data",
             code="VALIDATION_ERROR",
             details={"errors": exc.errors()}
@@ -141,7 +141,7 @@ def register_error_handlers(app: FastAPI) -> None:
     async def pydantic_validation_exception_handler(request: Request, exc: ValidationError):
         logger.warning(f"Pydantic validation error: {exc.errors()}")
         return create_error_response(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             message="Invalid data format",
             code="VALIDATION_ERROR",
             details={"errors": exc.errors()}
