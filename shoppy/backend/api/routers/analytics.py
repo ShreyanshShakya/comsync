@@ -2,11 +2,9 @@
 
 from datetime import date
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Query
 
-from backend.api.dependencies import get_db
 from backend.api.schemas import AnalyticsResponse
-from backend.database.db import Database
 from backend.services.analytics import get_daily_summary
 
 router = APIRouter()
@@ -20,7 +18,6 @@ router = APIRouter()
 )
 async def get_daily_analytics(
     date_param: date | None = Query(None, alias="date", description="Date to summarize (defaults to today in app timezone)"),
-    db: Database = Depends(get_db)
 ):
     """
     Get daily sales summary.
