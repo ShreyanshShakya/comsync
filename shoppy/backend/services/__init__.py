@@ -49,6 +49,7 @@ __all__ = [
     "find_product_by_id",
     "find_product_by_name",
     "get_all_products",
+    "get_all_reminders",
     "get_daily_summary",
     "get_low_stock_products",
     "get_pending_reminders",
