@@ -649,7 +649,7 @@ class TestPhase221Regressions:
 
     @pytest.mark.asyncio
     async def test_conflicting_products_are_non_executable(self, async_seeded_db):
-        with patch("backend.agent.llm.LLMExtractor.is_configured", return_value=True):
+        with patch("backend.agent.llm.LLMExtractor.is_configured", return_value=True):  # noqa: SIM117
             with patch("backend.agent.llm.LLMExtractor.extract", return_value=ExtractedIntent(
                 intent=IntentType.RECORD_SALE, product_name="Rice",
                 quantity=5.0, unit="kg", confidence=0.9,
@@ -728,7 +728,7 @@ class TestPhase221Regressions:
         """A complete LLM result cannot bypass an ambiguity found in the utterance."""
         from backend.agent.schemas import ProductCandidate, ProductResolutionResult
 
-        with patch("backend.agent.llm.LLMExtractor.is_configured", return_value=True):
+        with patch("backend.agent.llm.LLMExtractor.is_configured", return_value=True):  # noqa: SIM117
             with patch("backend.agent.llm.LLMExtractor.extract", return_value=ExtractedIntent(
                 intent=IntentType.RECORD_SALE,
                 product_name="Rice",
