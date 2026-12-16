@@ -1,14 +1,12 @@
 """Reminders endpoints."""
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, status
 
-from backend.api.dependencies import get_db
 from backend.api.schemas import (
     ReminderCreateRequest,
     ReminderResponse,
     RemindersResponse,
 )
-from backend.database.db import Database
 from backend.services.reminders import (
     create_purchase_reminder,
     get_all_reminders,
@@ -26,7 +24,6 @@ router = APIRouter()
 )
 async def get_reminders(
     pending_only: bool = Query(False, description="Return only pending reminders"),
-    db: Database = Depends(get_db)
 ):
     """
     Get purchase reminders.
