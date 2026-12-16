@@ -451,7 +451,7 @@ class TestProductResolution:
         assert result.product.name == "Sugar"
 
     @pytest.mark.asyncio
-    async def test_unknown_product(self, async_seeded_db):
+    async def test_completely_unknown_product(self, async_seeded_db):
         """Test completely unknown product."""
         from backend.services.inventory import resolve_product_candidates
         
@@ -629,7 +629,7 @@ class TestPhase221Regressions:
 
     @pytest.mark.asyncio
     async def test_conflicting_intents_are_non_executable(self, async_seeded_db):
-        with patch("backend.agent.llm.LLMExtractor.is_configured", return_value=True):
+        with patch("backend.agent.llm.LLMExtractor.is_configured", return_value=True):  # noqa: SIM117
             with patch("backend.agent.llm.LLMExtractor.extract", return_value=ExtractedIntent(
                 intent=IntentType.RECORD_SALE, product_name="Rice",
                 quantity=5.0, unit="kg", confidence=0.9,
