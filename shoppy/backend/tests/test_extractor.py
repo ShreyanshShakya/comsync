@@ -1,57 +1,368 @@
-"""Intent extractor tests (Phase 2 - to be implemented)."""
+"""Intent extractor integration tests."""
 
 import pytest
+from unittest.mock import AsyncMock, patch, MagicMock
+
+from backend.agent.extractor import extract_intent, extract_intent_sync
+from backend.agent.schemas import ExtractedIntent, IntentType
+from backend.agent.llm import LLMExtractor
 
 
-class TestExtractor:
-    """Placeholder tests for intent extractor - will be implemented in Phase 2."""
+class TestExtractorSync:
+    """Test synchronous extraction (rule engine only)."""
 
-    @pytest.mark.skip(reason="Phase 2 - not yet implemented")
-    def test_english_sale_extraction(self):
-        """Test English sale command extraction."""
-        pass
+    def test_basic_sale(self):
+        result = extract_intent_sync("sell 5 kg rice")
+        assert result.intent == IntentType.RECORD_SALE
+        assert result.product_name == "Rice"
+        assert result.quantity == 5.0
+        assert result.unit == "kg"
+        assert result.extraction_method == "rules"
 
-    @pytest.mark.skip(reason="Phase 2 - not yet implemented")
-    def test_hindi_sale_extraction(self):
-        """Test Hindi sale command extraction."""
-        pass
+    def test_hindi_sale(self):
+        result = extract_intent_sync("paanch kilo chawal bike")
+        assert result.intent == IntentType.RECORD_SALE
+        assert result.product_name == "Rice"
+        assert result.quantity == 5.0
+        assert result.unit == "kg"
 
-    @pytest.mark.skip(reason="Phase 2 - not yet implemented")
-    def test_hinglish_sale_extraction(self):
-        """Test Hinglish sale command extraction."""
-        pass
+    def test_add_stock(self):
+        result = extract_intent_sync("add 10 kg aata")
+        assert result.intent == IntentType.ADD_STOCK
+        assert result.product_name == "Aata"
+        assert result.quantity == 10.0
+        assert result.unit == "kg"
 
-    @pytest.mark.skip(reason="Phase 2 - not yet implemented")
-    def test_inventory_addition_extraction(self):
-        """Test inventory addition extraction."""
-        pass
+    def test_check_stock(self):
+        result = extract_intent_sync("kitna doodh bacha hai")
+        assert result.intent == IntentType.CHECK_STOCK
+        assert result.product_name == "Milk"
 
-    @pytest.mark.skip(reason="Phase 2 - not yet implemented")
-    def test_stock_query_extraction(self):
-        """Test stock query extraction."""
-        pass
+    def test_low_stock(self):
+        result = extract_intent_sync("low stock products batao")
+        assert result.intent == IntentType.LOW_STOCK
 
-    @pytest.mark.skip(reason="Phase 2 - not yet implemented")
-    def test_daily_summary_extraction(self):
-        """Test daily summary extraction."""
-        pass
+    def test_daily_summary(self):
+        result = extract_intent_sync("aaj ki sale batao")
+        assert result.intent == IntentType.DAILY_SUMMARY
 
-    @pytest.mark.skip(reason="Phase 2 - not yet implemented")
-    def test_purchase_reminder_extraction(self):
-        """Test purchase reminder extraction."""
-        pass
+    def test_purchase_reminder(self):
+        result = extract_intent_sync("kal 10 kilo aata mangwana hai")
+        assert result.intent == IntentType.PURCHASE_REMINDER
+        assert result.product_name == "Aata"
+        assert result.quantity == 10.0
 
-    @pytest.mark.skip(reason="Phase 2 - not yet implemented")
-    def test_unknown_requests_return_clarification(self):
-        """Test unknown requests return clarification."""
-        pass
+    def test_unknown(self):
+        result = extract_intent_sync("tell me a joke")
+        assert result.intent == IntentType.UNKNOWN
 
-    @pytest.mark.skip(reason="Phase 2 - not yet implemented")
-    def test_missing_api_key_triggers_fallback(self):
-        """Test missing API key triggers rule fallback."""
-        pass
+    def test_empty(self):
+        result = extract_intent_sync("")
+        assert result.intent == IntentType.UNKNOWN
+        assert result.clarification == "Empty message"
 
-    @pytest.mark.skip(reason="Phase 2 - not yet implemented")
-    def test_invalid_llm_response_triggers_fallback(self):
-        """Test invalid LLM response triggers rule fallback."""
-        pass
+
+class TestLLMExtractor:
+    """Test LLM extractor with mocked responses."""
+
+    @pytest.mark.asyncio
+    async def test_llm_success(self):
+        """Test successful LLM extraction."""
+        with patch('backend.agent.llm.LLMExtractor.extract') as mock_extract:
+            mock_extract.return_value = ExtractedIntent(
+                intent=IntentType.RECORD_SALE,
+                product_name="Rice",
+                quantity=5.0,
+                unit="kg",
+                confidence=0.95,
+                missing_fields=[],
+                clarification=None,
+                extraction_method="llm",
+            )
+            
+            llm = LLMExtractor()
+            # Force configured
+            llm.api_key = "test-key"
+            llm.model = "test-model"
+            
+            result = await llm.extract("sell 5 kg rice")
+            assert result.intent == IntentType.RECORD_SALE
+            assert result.extraction_method == "llm"
+
+    @pytest.mark.asyncio
+    async def test_missing_api_key(self):
+        """Test fallback when API key missing."""
+        llm = LLMExtractor()
+        llm.api_key = None
+        llm.model = "test-model"
+        
+        result = await llm.extract("sell 5 kg rice")
+        assert result is None
+
+    @pytest.mark.asyncio
+    async def test_missing_model(self):
+        """Test fallback when model missing."""
+        llm = LLMExtractor()
+        llm.api_key = "test-key"
+        llm.model = None
+        
+        result = await llm.extract("sell 5 kg rice")
+        assert result is None
+
+    @pytest.mark.asyncio
+    async def test_timeout_fallback(self):
+        """Test fallback on timeout."""
+        with patch('backend.agent.llm.httpx.AsyncClient') as mock_client:
+            mock_client.return_value.__aenter__.return_value.post.side_effect = \
+                __import__('httpx').TimeoutException("Timeout")
+            
+            llm = LLMExtractor()
+            llm.api_key = "test-key"
+            llm.model = "test-model"
+            
+            result = await llm.extract("sell 5 kg rice")
+            assert result is None
+
+    @pytest.mark.asyncio
+    async def test_429_fallback(self):
+        """Test fallback on rate limit."""
+        with patch('backend.agent.llm.httpx.AsyncClient') as mock_client:
+            mock_resp = MagicMock()
+            mock_resp.status_code = 429
+            mock_client.return_value.__aenter__.return_value.post.return_value = mock_resp
+            
+            llm = LLMExtractor()
+            llm.api_key = "test-key"
+            llm.model = "test-model"
+            
+            result = await llm.extract("sell 5 kg rice")
+            assert result is None
+
+    @pytest.mark.asyncio
+    async def test_network_error_fallback(self):
+        """Test fallback on network error."""
+        with patch('backend.agent.llm.httpx.AsyncClient') as mock_client:
+            mock_client.return_value.__aenter__.return_value.post.side_effect = \
+                __import__('httpx').RequestError("Network error")
+            
+            llm = LLMExtractor()
+            llm.api_key = "test-key"
+            llm.model = "test-model"
+            
+            result = await llm.extract("sell 5 kg rice")
+            assert result is None
+
+    @pytest.mark.asyncio
+    async def test_invalid_json_fallback(self):
+        """Test fallback on invalid JSON."""
+        with patch('backend.agent.llm.httpx.AsyncClient') as mock_client:
+            mock_resp = MagicMock()
+            mock_resp.status_code = 200
+            mock_resp.json.return_value = {
+                "choices": [{"message": {"content": "not valid json"}}]
+            }
+            mock_client.return_value.__aenter__.return_value.post.return_value = mock_resp
+            
+            llm = LLMExtractor()
+            llm.api_key = "test-key"
+            llm.model = "test-model"
+            
+            result = await llm.extract("sell 5 kg rice")
+            assert result is None
+
+    @pytest.mark.asyncio
+    async def test_invalid_schema_fallback(self):
+        """Test fallback on invalid Pydantic schema."""
+        with patch('backend.agent.llm.httpx.AsyncClient') as mock_client:
+            mock_resp = MagicMock()
+            mock_resp.status_code = 200
+            mock_resp.json.return_value = {
+                "choices": [{"message": {"content": '{"intent": "INVALID", "confidence": 0.9}'}}]
+            }
+            mock_client.return_value.__aenter__.return_value.post.return_value = mock_resp
+            
+            llm = LLMExtractor()
+            llm.api_key = "test-key"
+            llm.model = "test-model"
+            
+            result = await llm.extract("sell 5 kg rice")
+            assert result is None
+
+    @pytest.mark.asyncio
+    async def test_http_error_fallback(self):
+        """Test fallback on HTTP error."""
+        with patch('backend.agent.llm.httpx.AsyncClient') as mock_client:
+            mock_resp = MagicMock()
+            mock_resp.status_code = 500
+            mock_resp.raise_for_status.side_effect = __import__('httpx').HTTPStatusError(
+                "Server error", request=MagicMock(), response=mock_resp
+            )
+            mock_client.return_value.__aenter__.return_value.post.return_value = mock_resp
+            
+            llm = LLMExtractor()
+            llm.api_key = "test-key"
+            llm.model = "test-model"
+            
+            result = await llm.extract("sell 5 kg rice")
+            assert result is None
+
+
+class TestExtractorIntegration:
+    """Test full extractor with fallback."""
+
+    @pytest.mark.asyncio
+    async def test_llm_to_rules_fallback(self):
+        """Test LLM failure falls back to rules."""
+        with patch('backend.agent.llm.LLMExtractor.extract') as mock_llm:
+            mock_llm.return_value = None  # LLM fails
+            
+            result = await extract_intent("sell 5 kg rice")
+            assert result.intent == IntentType.RECORD_SALE
+            assert result.product_name == "Rice"
+            assert result.extraction_method == "rules"
+
+    @pytest.mark.asyncio
+    async def test_llm_invalid_intent_fallback(self):
+        """Test LLM returning invalid intent falls back to rules."""
+        with patch('backend.agent.llm.LLMExtractor.extract') as mock_llm:
+            mock_llm.return_value = ExtractedIntent(
+                intent=IntentType.UNKNOWN,  # LLM couldn't classify
+                confidence=0.1,
+                extraction_method="llm",
+            )
+            
+            result = await extract_intent("sell 5 kg rice")
+            assert result.intent == IntentType.RECORD_SALE
+            assert result.extraction_method == "rules"
+
+    @pytest.mark.asyncio
+    async def test_llm_missing_fields_fallback(self):
+        """Test LLM missing required fields triggers clarification."""
+        with patch('backend.agent.llm.LLMExtractor.extract') as mock_llm:
+            # LLM returns sale without quantity/unit
+            mock_llm.return_value = ExtractedIntent(
+                intent=IntentType.RECORD_SALE,
+                product_name="Rice",
+                quantity=None,
+                unit=None,
+                confidence=0.8,
+                missing_fields=[],
+                clarification=None,
+                extraction_method="llm",
+            )
+            
+            result = await extract_intent("chawal bech do")
+            assert result.intent == IntentType.RECORD_SALE
+            assert "quantity" in result.missing_fields
+            assert "unit" in result.missing_fields
+            assert result.clarification is not None
+
+    @pytest.mark.asyncio
+    async def test_no_api_key_uses_rules(self):
+        """Test no API key uses rules directly."""
+        with patch('backend.agent.llm.LLMExtractor.is_configured') as mock_config:
+            mock_config.return_value = False
+            
+            result = await extract_intent("sell 5 kg rice")
+            assert result.intent == IntentType.RECORD_SALE
+            assert result.extraction_method == "rules"
+
+    @pytest.mark.asyncio
+    async def test_unknown_intent_from_llm(self):
+        """Test LLM returning UNKNOWN falls back to rules."""
+        with patch('backend.agent.llm.LLMExtractor.extract') as mock_llm:
+            mock_llm.return_value = ExtractedIntent(
+                intent=IntentType.UNKNOWN,
+                confidence=0.2,
+                extraction_method="llm",
+            )
+            
+            result = await extract_intent("tell me a joke")
+            assert result.intent == IntentType.UNKNOWN
+            # Should still fallback to rules for UNKNOWN
+
+
+class TestDatabaseIsolation:
+    """Verify extraction doesn't modify database."""
+
+    @pytest.mark.asyncio
+    async def test_no_db_changes_during_extraction(self, seeded_db):
+        """Ensure extraction is read-only."""
+        from backend.services.inventory import get_all_products
+        from backend.services.transactions import get_recent_transactions
+        
+        # Capture state before
+        products_before = await get_all_products()
+        txns_before = await get_recent_transactions()
+        
+        # Run extraction
+        await extract_intent("sell 5 kg rice")
+        await extract_intent("add 10 kg aata")
+        await extract_intent("kitna chawal bacha hai")
+        await extract_intent("tell me a joke")
+        
+        # Capture state after
+        products_after = await get_all_products()
+        txns_after = await get_recent_transactions()
+        
+        # Verify no changes
+        assert len(products_after) == len(products_before)
+        assert len(txns_after) == len(txns_before)
+        
+        for p1, p2 in zip(products_before, products_after):
+            assert p1.quantity == p2.quantity
+            assert p1.name == p2.name
+
+
+class TestEndToEnd:
+    """End-to-end extraction tests matching spec examples."""
+
+    @pytest.mark.asyncio
+    async def test_spec_examples(self):
+        """Test all examples from specification."""
+        test_cases = [
+            # (input, expected_intent, expected_product, expected_qty, expected_unit)
+            ("Sell 5 kg rice", IntentType.RECORD_SALE, "Rice", 5.0, "kg"),
+            ("Paanch kilo chawal bike", IntentType.RECORD_SALE, "Rice", 5.0, "kg"),
+            ("10 packet Maggi add karo", IntentType.ADD_STOCK, "Maggi", 10.0, "packet"),
+            ("Kitna doodh bacha hai?", IntentType.CHECK_STOCK, "Milk", None, None),
+            ("How much rice is left", IntentType.CHECK_STOCK, "Rice", None, None),
+            ("Low stock products batao", IntentType.LOW_STOCK, None, None, None),
+            ("Aaj ki sale batao", IntentType.DAILY_SUMMARY, None, None, None),
+            ("Aaj kitni kamai hui?", IntentType.DAILY_SUMMARY, None, None, None),
+            ("Cheeni kam hai kya?", IntentType.CHECK_STOCK, "Sugar", None, None),
+            ("Kal 10 kilo aata mangwana hai", IntentType.PURCHASE_REMINDER, "Aata", 10.0, "kg"),
+        ]
+        
+        for text, intent, product, qty, unit in test_cases:
+            result = await extract_intent(text)
+            assert result.intent == intent, f"Failed for: {text}"
+            if product:
+                assert result.product_name == product, f"Product mismatch for: {text}"
+            if qty is not None:
+                assert result.quantity == qty, f"Qty mismatch for: {text}"
+            if unit:
+                assert result.unit == unit, f"Unit mismatch for: {text}"
+
+    @pytest.mark.asyncio
+    async def test_clarification_examples(self):
+        """Test clarification cases from spec."""
+        # Missing quantity
+        result = await extract_intent("Chawal bech do")
+        assert result.intent == IntentType.RECORD_SALE
+        assert "quantity" in result.missing_fields
+        assert result.clarification is not None
+        
+        # Missing product
+        result = await extract_intent("10 kilo bech do")
+        assert result.intent == IntentType.RECORD_SALE
+        assert "product_name" in result.missing_fields
+        
+        # Ambiguous product
+        result = await extract_intent("Paanch kilo chawal ya aata?")
+        assert result.intent == IntentType.RECORD_SALE
+        # Should have clarification about ambiguity
+        
+        # Unknown
+        result = await extract_intent("Tell me a joke")
+        assert result.intent == IntentType.UNKNOWN
