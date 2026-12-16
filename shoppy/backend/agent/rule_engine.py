@@ -370,7 +370,7 @@ class RuleExtractor:
             )
         
         # Classify intent first (on original text)
-        intent, base_conf = classify_intent(text)
+        intent, _base_conf = classify_intent(text)
         
         # Preprocess text for number extraction (handle "do" as verb)
         text_for_numbers = _preprocess_for_number_extraction(text)
