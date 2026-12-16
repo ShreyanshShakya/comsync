@@ -85,7 +85,6 @@ STOP_WORDS = {
     "do",  # "do" as verb in "bech do" - NOT a number here
     "is",  # "is" in "how much rice is left"
     "left",  # "left" in "how much rice is left"
-    "kya",  # "kya" in "cheeni kam hai kya"
     "kam",  # "kam" in "cheeni kam hai kya"
     "kal",  # "kal" in "kal 10 kilo aata mangwana hai"
     "kg", "kilo", "kilogram", "kilograms", "g", "gram", "grams",
@@ -229,9 +228,11 @@ def calculate_confidence(
         confidence -= 0.2
     
     # Quantity
-    if not is_valid_quantity(quantity):
-        if intent in [IntentType.RECORD_SALE, IntentType.ADD_STOCK, IntentType.PURCHASE_REMINDER]:
-            confidence -= 0.15  # Reduced penalty
+    if (
+        not is_valid_quantity(quantity)
+        and intent in [IntentType.RECORD_SALE, IntentType.ADD_STOCK, IntentType.PURCHASE_REMINDER]
+    ):
+        confidence -= 0.15  # Reduced penalty
     
     # Unit (required for sale/stock)
     if intent in [IntentType.RECORD_SALE, IntentType.ADD_STOCK]:
@@ -301,7 +302,7 @@ class RuleExtractor:
             )
         
         # Classify intent first (on original text)
-        intent, base_conf = classify_intent(text)
+        intent, _base_conf = classify_intent(text)
         
         # Preprocess text for number extraction (handle "do" as verb)
         text_for_numbers = _preprocess_for_number_extraction(text)
