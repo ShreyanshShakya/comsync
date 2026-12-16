@@ -120,7 +120,7 @@ class TestTransactionConstraints:
     @pytest.mark.asyncio
     async def test_transaction_requires_valid_product(self, temp_db):
         """Test that transactions require valid product_id."""
-        with pytest.raises(Exception):
+        with pytest.raises(sqlite3.IntegrityError):
             await temp_db.execute(
                 """
                 INSERT INTO transactions (product_id, transaction_type, quantity)
