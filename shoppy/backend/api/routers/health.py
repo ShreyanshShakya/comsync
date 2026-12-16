@@ -1,5 +1,8 @@
 """Health check endpoint."""
 
+import sqlite3
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from backend.api.dependencies import get_db
@@ -15,7 +18,7 @@ router = APIRouter()
     summary="Health check",
     description="Check if the API and database are operational"
 )
-async def health_check(db: Database = Depends(get_db)):
+async def health_check(db: Annotated[Database, Depends(get_db)]):
     """
     Health check endpoint.
     
@@ -25,7 +28,7 @@ async def health_check(db: Database = Depends(get_db)):
         # Verify database connectivity
         await db.fetchone("SELECT 1")
         db_status = "connected"
-    except Exception:
+    except sqlite3.Error:
         db_status = "disconnected"
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

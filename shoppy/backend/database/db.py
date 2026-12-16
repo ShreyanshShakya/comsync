@@ -1,5 +1,6 @@
 """Database connection and session management."""
 
+import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -15,6 +16,7 @@ class Database:
     def __init__(self, db_path: Path | None = None):
         self.db_path = db_path or settings.database_path
         self._pool: aiosqlite.Connection | None = None
+        self._transaction_lock = asyncio.Lock()
 
     async def connect(self) -> None:
         """Initialize database connection and enable WAL mode."""
@@ -43,43 +45,51 @@ class Database:
 
     @asynccontextmanager
     async def transaction(self) -> AsyncGenerator[aiosqlite.Connection, None]:
-        """Provide a transaction context manager."""
-        if not self._pool:
-            await self.connect()
+        """Provide a serialized transaction context on this connection."""
+        async with self._transaction_lock:
+            if not self._pool:
+                await self.connect()
 
-        async with self._pool.execute("BEGIN IMMEDIATE") as _:
             try:
+                await self._pool.execute("BEGIN IMMEDIATE")
                 yield self._pool
                 await self._pool.execute("COMMIT")
-            except Exception:
-                await self._pool.execute("ROLLBACK")
+            except BaseException:
+                # Also roll back on cancellation so a cancelled request cannot
+                # leave the shared connection inside an open transaction.
+                if self._pool is not None and self._pool.in_transaction:
+                    await self._pool.execute("ROLLBACK")
                 raise
 
     async def execute(self, query: str, params: tuple = ()) -> aiosqlite.Cursor:
-        """Execute a single query."""
-        if not self._pool:
-            await self.connect()
-        return await self._pool.execute(query, params)
+        """Execute a single query outside an explicit transaction."""
+        async with self._transaction_lock:
+            if not self._pool:
+                await self.connect()
+            return await self._pool.execute(query, params)
 
     async def executemany(self, query: str, params_list: list[tuple]) -> None:
-        """Execute multiple queries."""
-        if not self._pool:
-            await self.connect()
-        await self._pool.executemany(query, params_list)
+        """Execute multiple queries outside an explicit transaction."""
+        async with self._transaction_lock:
+            if not self._pool:
+                await self.connect()
+            await self._pool.executemany(query, params_list)
 
     async def fetchone(self, query: str, params: tuple = ()) -> aiosqlite.Row | None:
-        """Fetch a single row."""
-        if not self._pool:
-            await self.connect()
-        async with self._pool.execute(query, params) as cursor:
-            return await cursor.fetchone()
+        """Fetch a single row outside an explicit transaction."""
+        async with self._transaction_lock:
+            if not self._pool:
+                await self.connect()
+            async with self._pool.execute(query, params) as cursor:
+                return await cursor.fetchone()
 
     async def fetchall(self, query: str, params: tuple = ()) -> list[aiosqlite.Row]:
-        """Fetch all rows."""
-        if not self._pool:
-            await self.connect()
-        async with self._pool.execute(query, params) as cursor:
-            return await cursor.fetchall()
+        """Fetch all rows outside an explicit transaction."""
+        async with self._transaction_lock:
+            if not self._pool:
+                await self.connect()
+            async with self._pool.execute(query, params) as cursor:
+                return await cursor.fetchall()
 
     async def init_schema(self) -> None:
         """Initialize database schema using executescript."""

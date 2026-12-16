@@ -1,39 +1,180 @@
-"""API endpoint tests (Phase 3 - to be implemented)."""
+"""Integration tests for the Phase 3 HTTP API."""
 
+import httpx
 import pytest
 
+from backend.agent.schemas import ExtractedIntent, IntentType
+from backend.api.app import create_app
+from backend.api.routers import chat as chat_router
+from backend.services.inventory import find_product_by_name
+from backend.services.transactions import record_sale
 
-class TestAPI:
-    """Placeholder tests for API endpoints - will be implemented in Phase 3."""
 
-    @pytest.mark.skip(reason="Phase 3 - not yet implemented")
-    def test_health_endpoint(self):
-        """Test health endpoint."""
+@pytest.fixture
+def api_app():
+    """Build an app without owning the test database lifecycle."""
+    return create_app()
 
-    @pytest.mark.skip(reason="Phase 3 - not yet implemented")
-    def test_chat_endpoint(self):
-        """Test chat endpoint."""
 
-    @pytest.mark.skip(reason="Phase 3 - not yet implemented")
-    def test_inventory_endpoint(self):
-        """Test inventory endpoint."""
+@pytest.mark.asyncio
+async def test_health_endpoint(api_app, seeded_db):
+    transport = httpx.ASGITransport(app=api_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/api/health")
 
-    @pytest.mark.skip(reason="Phase 3 - not yet implemented")
-    def test_low_stock_endpoint(self):
-        """Test low stock endpoint."""
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+    assert response.json()["database"] == "connected"
 
-    @pytest.mark.skip(reason="Phase 3 - not yet implemented")
-    def test_transactions_endpoint(self):
-        """Test transactions endpoint."""
 
-    @pytest.mark.skip(reason="Phase 3 - not yet implemented")
-    def test_daily_analytics_endpoint(self):
-        """Test daily analytics endpoint."""
+@pytest.mark.asyncio
+async def test_chat_endpoint_executes_validated_sale(api_app, seeded_db, monkeypatch):
+    async def fake_extract_intent(_message):
+        return ExtractedIntent(
+            intent=IntentType.RECORD_SALE,
+            product_name="Rice",
+            quantity=2,
+            unit="kg",
+            confidence=1.0,
+            extraction_method="rules",
+        )
 
-    @pytest.mark.skip(reason="Phase 3 - not yet implemented")
-    def test_reminders_endpoints(self):
-        """Test reminders endpoints."""
+    monkeypatch.setattr(chat_router, "extract_intent", fake_extract_intent)
+    before = await find_product_by_name("Rice")
 
-    @pytest.mark.skip(reason="Phase 3 - not yet implemented")
-    def test_error_handling(self):
-        """Test error handling."""
+    transport = httpx.ASGITransport(app=api_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post("/api/chat", json={"message": "sell 2 kg rice"})
+
+    body = response.json()
+    after = await find_product_by_name("Rice")
+    assert response.status_code == 200
+    assert body["success"] is True
+    assert body["intent"] == "RECORD_SALE"
+    assert body["data"]["remaining_quantity"] == before.quantity - 2
+    assert after.quantity == before.quantity - 2
+
+
+@pytest.mark.asyncio
+async def test_chat_ambiguous_or_unknown_intent_does_not_mutate_stock(
+    api_app, seeded_db, monkeypatch
+):
+    async def fake_extract_intent(_message):
+        return ExtractedIntent(
+            intent=IntentType.UNKNOWN,
+            confidence=0.0,
+            clarification="Which product did you mean?",
+            extraction_method="rules",
+        )
+
+    monkeypatch.setattr(chat_router, "extract_intent", fake_extract_intent)
+    before = await find_product_by_name("Rice")
+
+    transport = httpx.ASGITransport(app=api_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post("/api/chat", json={"message": "sell some rice"})
+
+    after = await find_product_by_name("Rice")
+    assert response.status_code == 200
+    assert response.json()["requires_clarification"] is True
+    assert after.quantity == before.quantity
+
+
+@pytest.mark.asyncio
+async def test_inventory_and_low_stock_endpoints(api_app, seeded_db):
+    await seeded_db.execute(
+        "UPDATE products SET quantity = 1 WHERE name = 'Tea'"
+    )
+    transport = httpx.ASGITransport(app=api_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        inventory = await client.get("/api/inventory")
+        low_stock = await client.get("/api/inventory/low-stock")
+
+    assert inventory.status_code == 200
+    assert inventory.json()["count"] == 10
+    assert any(p["name"] == "Tea" for p in low_stock.json()["data"])
+
+
+@pytest.mark.asyncio
+async def test_transactions_endpoint_returns_recorded_sales(api_app, seeded_db):
+    await record_sale("Rice", 1, "kg")
+    transport = httpx.ASGITransport(app=api_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/api/transactions?limit=10")
+
+    assert response.status_code == 200
+    assert response.json()["count"] >= 1
+    assert response.json()["data"][0]["transaction_type"] == "SALE"
+
+
+@pytest.mark.asyncio
+async def test_daily_analytics_endpoint(api_app, seeded_db):
+    await record_sale("Rice", 2, "kg")
+    transport = httpx.ASGITransport(app=api_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/api/analytics/daily")
+
+    assert response.status_code == 200
+    assert response.json()["data"]["total_transactions"] == 1
+    assert response.json()["data"]["total_sales_amount"] == 120.0
+
+
+@pytest.mark.asyncio
+async def test_reminders_endpoints(api_app, seeded_db):
+    transport = httpx.ASGITransport(app=api_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        created = await client.post(
+            "/api/reminders",
+            json={"product_name": "Rice", "quantity": 5},
+        )
+        listed = await client.get("/api/reminders")
+
+    assert created.status_code == 201
+    assert created.json()["count"] == 1
+    assert listed.status_code == 200
+    assert any(r["product_name"] == "Rice" for r in listed.json()["data"])
+
+
+@pytest.mark.asyncio
+async def test_request_validation_errors_are_structured(api_app, seeded_db):
+    transport = httpx.ASGITransport(app=api_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        empty_chat = await client.post("/api/chat", json={"message": ""})
+        invalid_limit = await client.get("/api/transactions?limit=0")
+        unsupported_due_date = await client.post(
+            "/api/reminders",
+            json={"product_name": "Rice", "quantity": 2, "due_date": "2026-12-20"},
+        )
+
+    assert empty_chat.status_code == 422
+    assert empty_chat.json()["success"] is False
+    assert empty_chat.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert invalid_limit.status_code == 422
+    assert unsupported_due_date.status_code == 422
+
+@pytest.mark.asyncio
+async def test_chat_insufficient_stock_does_not_mutate_inventory(
+    api_app, seeded_db, monkeypatch
+):
+    async def fake_extract_intent(_message):
+        return ExtractedIntent(
+            intent=IntentType.RECORD_SALE,
+            product_name="Tea",
+            quantity=10,
+            unit="kg",
+            confidence=1.0,
+            extraction_method="rules",
+        )
+
+    monkeypatch.setattr(chat_router, "extract_intent", fake_extract_intent)
+    before = await find_product_by_name("Tea")
+
+    transport = httpx.ASGITransport(app=api_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post("/api/chat", json={"message": "sell 10 kg tea"})
+
+    after = await find_product_by_name("Tea")
+    assert response.status_code == 200
+    assert response.json()["success"] is False
+    assert "insufficient stock" in response.json()["message"].lower()
+    assert after.quantity == before.quantity

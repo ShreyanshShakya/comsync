@@ -1,10 +1,8 @@
 """Inventory endpoints."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
-from backend.api.dependencies import get_db
 from backend.api.schemas import InventoryResponse, ProductResponse
-from backend.database.db import Database
 from backend.services.inventory import (
     get_all_products,
     get_low_stock_products,
@@ -19,9 +17,7 @@ router = APIRouter()
     summary="Get all products",
     description="Retrieve all products with current stock levels"
 )
-async def get_inventory(
-    db: Database = Depends(get_db)
-):
+async def get_inventory():
     """
     Get all products with their current inventory.
     
@@ -55,9 +51,7 @@ async def get_inventory(
     summary="Get low stock products",
     description="Retrieve products at or below their low stock threshold"
 )
-async def get_low_stock(
-    db: Database = Depends(get_db)
-):
+async def get_low_stock():
     """
     Get products that are at or below their low stock threshold.
     

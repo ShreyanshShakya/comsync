@@ -102,6 +102,11 @@ class TestIntentClassification:
         assert intent == IntentType.DAILY_SUMMARY
         assert conf >= 0.7
 
+    def test_daily_summary_short_today_sales(self):
+        intent, conf = classify_intent("today sales")
+        assert intent == IntentType.DAILY_SUMMARY
+        assert conf >= 0.7
+
     def test_daily_summary_hindi(self):
         intent, conf = classify_intent("aaj ki sale batao")
         assert intent == IntentType.DAILY_SUMMARY

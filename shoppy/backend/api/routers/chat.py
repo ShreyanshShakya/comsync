@@ -1,12 +1,10 @@
 """Chat endpoint - connects voice/text interface to extraction engine and business services."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
 from backend.agent.extractor import extract_intent
 from backend.agent.schemas import ExtractedIntent, IntentType
-from backend.api.dependencies import get_db
 from backend.api.schemas import ChatRequest, ChatResponse, ChatResponseData
-from backend.database.db import Database
 from backend.services.analytics import get_daily_summary
 from backend.services.inventory import (
     add_inventory,
@@ -26,7 +24,6 @@ router = APIRouter()
 )
 async def chat(
     request: ChatRequest,
-    db: Database = Depends(get_db)
 ):
     """
     Process a natural language message and execute the corresponding business operation.
@@ -86,18 +83,13 @@ async def chat(
                 requires_clarification=True,
                 clarification="Unsupported operation"
             )
-    except Exception as e:
-        # Log the error but return a user-friendly message
+    except Exception:
+        # Unexpected failures are handled by the centralized API exception handler.
         import logging
-        logging.getLogger(__name__).exception(f"Error processing intent {extracted.intent}: {e}")
-        return ChatResponse(
-            success=False,
-            message="An error occurred while processing your request. Please try again.",
-            intent=extracted.intent.value,
-            data=None,
-            requires_clarification=False,
-            clarification=None
+        logging.getLogger(__name__).exception(
+            "Unexpected error processing intent %s", extracted.intent.value
         )
+        raise
 
 
 async def _handle_record_sale(extracted: ExtractedIntent) -> ChatResponse:

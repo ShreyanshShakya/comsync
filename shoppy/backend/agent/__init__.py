@@ -11,20 +11,15 @@ from backend.agent.rule_engine import RuleExtractor, classify_intent
 from backend.agent.schemas import REQUIRED_FIELDS, ExtractedIntent, IntentType
 
 __all__ = [
-    # Schemas
+    "REQUIRED_FIELDS",
     "ExtractedIntent",
     "IntentType",
-    "REQUIRED_FIELDS",
-    # Numbers
-    "normalize_number",
-    "extract_all_numbers",
-    "is_valid_quantity",
-    # Rule engine
+    "LLMExtractor",
     "RuleExtractor",
     "classify_intent",
-    # LLM
-    "LLMExtractor",
-    # Main entry
+    "extract_all_numbers",
     "extract_intent",
     "extract_intent_sync",
+    "is_valid_quantity",
+    "normalize_number",
 ]

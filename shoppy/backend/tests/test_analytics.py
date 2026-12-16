@@ -1,11 +1,13 @@
 """Analytics service tests."""
 
-from datetime import date, timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
+from backend.config import settings
 from backend.services.analytics import get_daily_summary, get_sales_by_date_range
-from backend.services.inventory import add_inventory, find_product_by_name
+from backend.services.inventory import add_inventory
 from backend.services.transactions import record_sale
 
 
@@ -25,7 +27,6 @@ class TestDailySummary:
     @pytest.mark.asyncio
     async def test_daily_summary_single_sale(self, seeded_db):
         """Test daily summary with a single sale."""
-        product = await find_product_by_name("Rice")  # 60/kg
         await record_sale("Rice", 5, "kg")
 
         summary = await get_daily_summary()
@@ -92,8 +93,7 @@ class TestDailySummary:
     @pytest.mark.asyncio
     async def test_daily_summary_specific_date(self, seeded_db):
         """Test daily summary for a specific date."""
-        from datetime import date, timedelta
-        yesterday = date.today() - timedelta(days=1)
+        yesterday = datetime.now(ZoneInfo(settings.timezone)).date() - timedelta(days=1)
 
         await record_sale("Rice", 5, "kg")
 
@@ -110,7 +110,7 @@ class TestSalesByDateRange:
     @pytest.mark.asyncio
     async def test_sales_by_date_range(self, seeded_db):
         """Test getting sales for a date range."""
-        today = date.today()
+        today = datetime.now(ZoneInfo(settings.timezone)).date()
         yesterday = today - timedelta(days=1)
 
         # We can't easily test historical dates without manipulating timestamps

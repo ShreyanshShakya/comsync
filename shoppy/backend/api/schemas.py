@@ -103,7 +103,6 @@ class ReminderCreateRequest(BaseModel):
     
     product_name: str = Field(..., min_length=1, max_length=100)
     quantity: float = Field(..., gt=0)
-    due_date: str | None = None
 
 
 class ReminderResponse(BaseModel):
