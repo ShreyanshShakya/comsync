@@ -538,7 +538,11 @@ class TestLLMToRuleMerging:
                     
                     result = await extract_intent("sell 5 kg rice")
                     # Should not merge conflicting intents
-                    assert result.intent == IntentType.RECORD_SALE
+                    assert result.intent == IntentType.UNKNOWN
+                    assert result.product_name is None
+                    assert result.quantity is None
+                    assert result.unit is None
+                    assert result.clarification is not None
                     assert "Conflicting" in result.clarification or "conflicting" in result.clarification.lower()
 
     @pytest.mark.asyncio
@@ -571,7 +575,12 @@ class TestLLMToRuleMerging:
                     )
                     
                     result = await extract_intent("sell 5 kg rice")
-                    # Should not silently pick one
+                    # A product disagreement must not expose executable fields.
+                    assert result.intent == IntentType.UNKNOWN
+                    assert result.product_name is None
+                    assert result.quantity is None
+                    assert result.unit is None
+                    assert result.clarification is not None
                     assert "Conflicting" in result.clarification or "conflicting" in result.clarification.lower()
 
     @pytest.mark.asyncio
@@ -614,3 +623,142 @@ class TestAmbiguityHandling:
         assert result.clarification is not None
         assert result.product_name is None
         assert "product_name" in result.missing_fields
+
+class TestPhase221Regressions:
+    """Regression coverage for non-executable conflicts and unresolved products."""
+
+    @pytest.mark.asyncio
+    async def test_conflicting_intents_are_non_executable(self, async_seeded_db):
+        with patch("backend.agent.llm.LLMExtractor.is_configured", return_value=True):
+            with patch("backend.agent.llm.LLMExtractor.extract", return_value=ExtractedIntent(
+                intent=IntentType.RECORD_SALE, product_name="Rice",
+                quantity=5.0, unit="kg", confidence=0.9,
+                extraction_method="llm",
+            )):
+                with patch("backend.agent.rule_engine.RuleExtractor.extract_async", return_value=ExtractedIntent(
+                    intent=IntentType.ADD_STOCK, product_name="Rice",
+                    quantity=5.0, unit="kg", confidence=0.9,
+                    extraction_method="rules",
+                )):
+                    result = await extract_intent("sell 5 kg rice")
+        assert result.intent == IntentType.UNKNOWN
+        assert result.product_name is None
+        assert result.quantity is None
+        assert result.unit is None
+        assert result.clarification
+
+    @pytest.mark.asyncio
+    async def test_conflicting_products_are_non_executable(self, async_seeded_db):
+        with patch("backend.agent.llm.LLMExtractor.is_configured", return_value=True):
+            with patch("backend.agent.llm.LLMExtractor.extract", return_value=ExtractedIntent(
+                intent=IntentType.RECORD_SALE, product_name="Rice",
+                quantity=5.0, unit="kg", confidence=0.9,
+                extraction_method="llm",
+            )):
+                with patch("backend.agent.rule_engine.RuleExtractor.extract_async", return_value=ExtractedIntent(
+                    intent=IntentType.RECORD_SALE, product_name="Aata",
+                    quantity=5.0, unit="kg", confidence=0.9,
+                    extraction_method="rules",
+                )):
+                    result = await extract_intent("sell 5 kg rice")
+        assert result.intent == IntentType.UNKNOWN
+        assert result.product_name is None
+        assert result.quantity is None
+        assert result.unit is None
+        assert result.clarification
+
+    @pytest.mark.asyncio
+    async def test_known_and_unknown_alternative_stays_ambiguous(self, async_seeded_db):
+        from backend.services.inventory import resolve_product_candidates
+
+        result = await resolve_product_candidates("rice or mysterygrain")
+        assert result.status == "AMBIGUOUS"
+        assert result.product is None
+        assert [candidate.name for candidate in result.candidates] == ["Rice"]
+
+    @pytest.mark.asyncio
+    async def test_multiple_known_products_stay_ambiguous(self, async_seeded_db):
+        from backend.services.inventory import resolve_product_candidates
+
+        result = await resolve_product_candidates("chawal aata")
+        assert result.status == "AMBIGUOUS"
+        assert result.product is None
+        assert {candidate.name for candidate in result.candidates} == {"Rice", "Aata"}
+
+    @pytest.mark.asyncio
+    async def test_new_database_product_resolves_without_alias_catalogue(self, async_seeded_db):
+        from backend.database.db import get_database
+        from backend.services.inventory import resolve_product_candidates
+
+        db = get_database()
+        await db.execute(
+            """
+            INSERT INTO products
+            (name, hindi_name, category, quantity, unit, low_stock_threshold, selling_price)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            ("Brown Rice", "भूरा चावल", "Grains", 12.0, "kg", 2.0, 75.0),
+        )
+        result = await resolve_product_candidates("Brown Rice")
+        assert result.status == "FOUND"
+        assert result.product is not None
+        assert result.product.name == "Brown Rice"
+
+    @pytest.mark.asyncio
+    async def test_multiword_product_name_resolves_exactly(self, async_seeded_db):
+        from backend.database.db import get_database
+        from backend.services.inventory import resolve_product_candidates
+
+        db = get_database()
+        await db.execute(
+            """
+            INSERT INTO products
+            (name, hindi_name, category, quantity, unit, low_stock_threshold, selling_price)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            ("Brown Rice", "भूरा चावल", "Grains", 12.0, "kg", 2.0, 75.0),
+        )
+        result = await resolve_product_candidates("Brown Rice")
+        assert result.status == "FOUND"
+        assert result.product.name == "Brown Rice"
+
+
+    @pytest.mark.asyncio
+    async def test_rule_product_ambiguity_overrides_complete_llm_selection(self, async_seeded_db):
+        """A complete LLM result cannot bypass an ambiguity found in the utterance."""
+        from backend.agent.schemas import ProductCandidate, ProductResolutionResult
+
+        with patch("backend.agent.llm.LLMExtractor.is_configured", return_value=True):
+            with patch("backend.agent.llm.LLMExtractor.extract", return_value=ExtractedIntent(
+                intent=IntentType.RECORD_SALE,
+                product_name="Rice",
+                quantity=5.0,
+                unit="kg",
+                confidence=0.99,
+                extraction_method="llm",
+            )):
+                with patch("backend.agent.rule_engine.RuleExtractor.extract_async", return_value=ExtractedIntent(
+                    intent=IntentType.RECORD_SALE,
+                    product_name=None,
+                    quantity=5.0,
+                    unit="kg",
+                    confidence=0.5,
+                    extraction_method="rules",
+                    spoken_product_name="rice or aata",
+                    product_resolution=ProductResolutionResult(
+                        status="AMBIGUOUS",
+                        candidates=[
+                            ProductCandidate(name="Rice"),
+                            ProductCandidate(name="Aata"),
+                        ],
+                        spoken_phrase="rice or aata",
+                    ),
+                )):
+                    result = await extract_intent("sell 5 kg rice or aata")
+        assert result.intent == IntentType.UNKNOWN
+        assert result.product_name is None
+        assert result.quantity is None
+        assert result.unit is None
+        assert result.clarification is not None
+        assert "Rice" in result.clarification
+        assert "Aata" in result.clarification

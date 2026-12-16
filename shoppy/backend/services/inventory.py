@@ -181,12 +181,12 @@ async def resolve_product_candidates(name: str):
                 spoken_phrase=name
             )
         elif len(unique_candidates) == 1:
-            # Found one of the alternatives
-            product = await find_product_by_name(unique_candidates[0].name)
+            # One alternative is known but another is not. Do not silently
+            # resolve the whole phrase to the only known candidate.
             return ProductResolutionResult(
-                status="FOUND",
-                product=product,
-                candidates=[],
+                status="AMBIGUOUS",
+                product=None,
+                candidates=unique_candidates,
                 spoken_phrase=name
             )
 

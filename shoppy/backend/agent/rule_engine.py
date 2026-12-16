@@ -423,48 +423,31 @@ class RuleExtractor:
         )
 
 
-# Synchronous product resolution for testing (uses in-memory dictionary)
-_SYNC_KNOWN_PRODUCTS = {
-    "aata": "Aata", "atta": "Aata",
-    "rice": "Rice", "chawal": "Rice", "chaawal": "Rice",
-    "sugar": "Sugar", "cheeni": "Sugar", "chini": "Sugar",
-    "milk": "Milk", "doodh": "Milk", "dudh": "Milk",
-    "maggi": "Maggi",
-    "biscuit": "Biscuit", "biskit": "Biscuit",
-    "oil": "Oil", "tel": "Oil", "teil": "Oil",
-    "salt": "Salt", "namak": "Salt",
-    "tea": "Tea", "chai": "Tea", "chaay": "Tea",
-    "soap": "Soap", "sabun": "Soap", "saabun": "Soap",
-}
-
-
+# Synchronous product resolution is retained only for the legacy,
+# database-free extract_intent_sync() test helper. It derives aliases from the
+# same transliteration registry used by the database-backed resolver; it does
+# not maintain a second product catalogue. Production requests use
+# resolve_product() above and always resolve against SQLite.
 def resolve_product_sync(product_hint: str) -> tuple[str | None, bool]:
-    """
-    Synchronous product resolution using known products dictionary.
-    Returns (product_name, is_ambiguous).
-    """
-    if not product_hint or len(product_hint) < 2:
+    """Resolve using the shared transliteration registry for sync tests only."""
+    from backend.database.seed import TRANSLITERATED_NAMES
+
+    if not product_hint or len(product_hint.strip()) < 2:
         return None, False
-    
-    hint_lower = product_hint.lower()
-    
-    # Direct match
-    if hint_lower in _SYNC_KNOWN_PRODUCTS:
-        return _SYNC_KNOWN_PRODUCTS[hint_lower], False
-    
-    # Partial match - find all matching products
+
+    hint = product_hint.strip().casefold()
     matches = []
-    for key, value in _SYNC_KNOWN_PRODUCTS.items():
-        if key in hint_lower or hint_lower in key:
-            matches.append(value)
-    
-    # Remove duplicates
+    for canonical_name, aliases in TRANSLITERATED_NAMES.items():
+        names = [canonical_name.casefold(), *(alias.casefold() for alias in aliases)]
+        if hint in names or any(
+            len(hint) >= 3 and (hint in name or name in hint)
+            for name in names
+        ):
+            matches.append(canonical_name)
+
     matches = list(dict.fromkeys(matches))
-    
     if len(matches) == 1:
         return matches[0], False
-    elif len(matches) > 1:
-        # Return ambiguous - don't pick first, return ambiguity
+    if len(matches) > 1:
         return None, True
-    
     return None, False
