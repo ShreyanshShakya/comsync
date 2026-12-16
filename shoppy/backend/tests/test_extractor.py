@@ -1,11 +1,12 @@
 """Intent extractor integration tests."""
 
+from unittest.mock import MagicMock, patch
+
 import pytest
-from unittest.mock import AsyncMock, patch, MagicMock
 
 from backend.agent.extractor import extract_intent, extract_intent_sync
-from backend.agent.schemas import ExtractedIntent, IntentType
 from backend.agent.llm import LLMExtractor
+from backend.agent.schemas import ExtractedIntent, IntentType
 
 
 class TestExtractorSync:
@@ -213,49 +214,55 @@ class TestExtractorIntegration:
     @pytest.mark.asyncio
     async def test_llm_to_rules_fallback(self, async_seeded_db):
         """Test LLM failure falls back to rules."""
-        with patch('backend.agent.llm.LLMExtractor.extract') as mock_llm:
-            mock_llm.return_value = None  # LLM fails
-            
-            result = await extract_intent("sell 5 kg rice")
-            assert result.intent == IntentType.RECORD_SALE
-            assert result.product_name == "Rice"
-            assert result.extraction_method == "rules"
+        with patch('backend.agent.llm.LLMExtractor.is_configured') as mock_config:
+            mock_config.return_value = True
+            with patch('backend.agent.llm.LLMExtractor.extract') as mock_llm:
+                mock_llm.return_value = None  # LLM fails
+                
+                result = await extract_intent("sell 5 kg rice")
+                assert result.intent == IntentType.RECORD_SALE
+                assert result.product_name == "Rice"
+                assert result.extraction_method == "rules"
 
     @pytest.mark.asyncio
     async def test_llm_invalid_intent_fallback(self, async_seeded_db):
         """Test LLM returning invalid intent falls back to rules."""
-        with patch('backend.agent.llm.LLMExtractor.extract') as mock_llm:
-            mock_llm.return_value = ExtractedIntent(
-                intent=IntentType.UNKNOWN,  # LLM couldn't classify
-                confidence=0.1,
-                extraction_method="llm",
-            )
-            
-            result = await extract_intent("sell 5 kg rice")
-            assert result.intent == IntentType.RECORD_SALE
-            assert result.extraction_method == "rules"
+        with patch('backend.agent.llm.LLMExtractor.is_configured') as mock_config:
+            mock_config.return_value = True
+            with patch('backend.agent.llm.LLMExtractor.extract') as mock_llm:
+                mock_llm.return_value = ExtractedIntent(
+                    intent=IntentType.UNKNOWN,  # LLM couldn't classify
+                    confidence=0.1,
+                    extraction_method="llm",
+                )
+                
+                result = await extract_intent("sell 5 kg rice")
+                assert result.intent == IntentType.RECORD_SALE
+                assert result.extraction_method == "rules"
 
     @pytest.mark.asyncio
     async def test_llm_missing_fields_fallback(self, async_seeded_db):
         """Test LLM missing required fields triggers clarification."""
-        with patch('backend.agent.llm.LLMExtractor.extract') as mock_llm:
-            # LLM returns sale without quantity/unit
-            mock_llm.return_value = ExtractedIntent(
-                intent=IntentType.RECORD_SALE,
-                product_name="Rice",
-                quantity=None,
-                unit=None,
-                confidence=0.8,
-                missing_fields=[],
-                clarification=None,
-                extraction_method="llm",
-            )
-            
-            result = await extract_intent("chawal bech do")
-            assert result.intent == IntentType.RECORD_SALE
-            assert "quantity" in result.missing_fields
-            assert "unit" in result.missing_fields
-            assert result.clarification is not None
+        with patch('backend.agent.llm.LLMExtractor.is_configured') as mock_config:
+            mock_config.return_value = True
+            with patch('backend.agent.llm.LLMExtractor.extract') as mock_llm:
+                # LLM returns sale without quantity/unit
+                mock_llm.return_value = ExtractedIntent(
+                    intent=IntentType.RECORD_SALE,
+                    product_name="Rice",
+                    quantity=None,
+                    unit=None,
+                    confidence=0.8,
+                    missing_fields=[],
+                    clarification=None,
+                    extraction_method="llm",
+                )
+                
+                result = await extract_intent("chawal bech do")
+                assert result.intent == IntentType.RECORD_SALE
+                assert "quantity" in result.missing_fields
+                assert "unit" in result.missing_fields
+                assert result.clarification is not None
 
     @pytest.mark.asyncio
     async def test_no_api_key_uses_rules(self, async_seeded_db):
@@ -270,16 +277,18 @@ class TestExtractorIntegration:
     @pytest.mark.asyncio
     async def test_unknown_intent_from_llm(self, async_seeded_db):
         """Test LLM returning UNKNOWN falls back to rules."""
-        with patch('backend.agent.llm.LLMExtractor.extract') as mock_llm:
-            mock_llm.return_value = ExtractedIntent(
-                intent=IntentType.UNKNOWN,
-                confidence=0.2,
-                extraction_method="llm",
-            )
-            
-            result = await extract_intent("tell me a joke")
-            assert result.intent == IntentType.UNKNOWN
-            # Should still fallback to rules for UNKNOWN
+        with patch('backend.agent.llm.LLMExtractor.is_configured') as mock_config:
+            mock_config.return_value = True
+            with patch('backend.agent.llm.LLMExtractor.extract') as mock_llm:
+                mock_llm.return_value = ExtractedIntent(
+                    intent=IntentType.UNKNOWN,
+                    confidence=0.2,
+                    extraction_method="llm",
+                )
+                
+                result = await extract_intent("tell me a joke")
+                assert result.intent == IntentType.UNKNOWN
+                # Should still fallback to rules for UNKNOWN
 
 
 class TestDatabaseIsolation:
@@ -366,3 +375,242 @@ class TestEndToEnd:
         # Unknown
         result = await extract_intent("Tell me a joke")
         assert result.intent == IntentType.UNKNOWN
+
+
+class TestProductResolution:
+    """Test the new ambiguity-aware product resolution."""
+
+    @pytest.mark.asyncio
+    async def test_resolve_known_product(self, async_seeded_db):
+        """Test resolving a known product."""
+        from backend.services.inventory import resolve_product_candidates
+        
+        result = await resolve_product_candidates("rice")
+        assert result.status == "FOUND"
+        assert result.product is not None
+        assert result.product.name == "Rice"
+        assert result.spoken_phrase == "rice"
+
+    @pytest.mark.asyncio
+    async def test_resolve_hindi_product(self, async_seeded_db):
+        """Test resolving a product by Hindi name."""
+        from backend.services.inventory import resolve_product_candidates
+        
+        result = await resolve_product_candidates("chawal")
+        assert result.status == "FOUND"
+        assert result.product is not None
+        assert result.product.name == "Rice"
+
+    @pytest.mark.asyncio
+    async def test_resolve_transliterated(self, async_seeded_db):
+        """Test resolving by transliterated name."""
+        from backend.services.inventory import resolve_product_candidates
+        
+        result = await resolve_product_candidates("chaawal")
+        assert result.status == "FOUND"
+        assert result.product.name == "Rice"
+
+    @pytest.mark.asyncio
+    async def test_unknown_product(self, async_seeded_db):
+        """Test unknown product returns NOT_FOUND."""
+        from backend.services.inventory import resolve_product_candidates
+        
+        result = await resolve_product_candidates("unknownproduct")
+        assert result.status == "NOT_FOUND"
+        assert result.product is None
+
+    @pytest.mark.asyncio
+    async def test_ambiguous_explicit(self, async_seeded_db):
+        """Test explicit ambiguity detection (rice or aata)."""
+        from backend.services.inventory import resolve_product_candidates
+        
+        result = await resolve_product_candidates("rice or aata")
+        assert result.status == "AMBIGUOUS"
+        assert len(result.candidates) >= 2
+        candidate_names = [c.name for c in result.candidates]
+        assert "Rice" in candidate_names
+        assert "Aata" in candidate_names
+
+    @pytest.mark.asyncio
+    async def test_ambiguous_ya(self, async_seeded_db):
+        """Test Hindi 'ya' for ambiguity detection."""
+        from backend.services.inventory import resolve_product_candidates
+        
+        result = await resolve_product_candidates("chawal ya aata")
+        assert result.status == "AMBIGUOUS"
+        assert len(result.candidates) >= 2
+
+    @pytest.mark.asyncio
+    async def test_partial_match_fallback(self, async_seeded_db):
+        """Test partial matching for single product."""
+        from backend.services.inventory import resolve_product_candidates
+        
+        # "cheeni" should match "Sugar" via transliteration
+        result = await resolve_product_candidates("cheeni")
+        assert result.status == "FOUND"
+        assert result.product.name == "Sugar"
+
+    @pytest.mark.asyncio
+    async def test_unknown_product(self, async_seeded_db):
+        """Test completely unknown product."""
+        from backend.services.inventory import resolve_product_candidates
+        
+        result = await resolve_product_candidates("completelyunknownproduct")
+        assert result.status == "NOT_FOUND"
+        assert result.product is None
+
+
+class TestLLMToRuleMerging:
+    """Test LLM and rule engine merging behavior."""
+
+    @pytest.mark.asyncio
+    async def test_complete_llm_preferred(self, async_seeded_db):
+        """Complete LLM result should be preferred."""
+        with patch('backend.agent.llm.LLMExtractor.is_configured') as mock_config:
+            mock_config.return_value = True
+            with patch('backend.agent.llm.LLMExtractor.extract') as mock_llm:
+                mock_llm.return_value = ExtractedIntent(
+                    intent=IntentType.RECORD_SALE,
+                    product_name="Rice",
+                    quantity=5.0,
+                    unit="kg",
+                    confidence=0.95,
+                    missing_fields=[],
+                    clarification=None,
+                    extraction_method="llm",
+                )
+                
+                result = await extract_intent("sell 5 kg rice")
+                assert result.intent == IntentType.RECORD_SALE
+                assert result.extraction_method == "llm"
+
+    @pytest.mark.asyncio
+    async def test_llm_missing_fields_merged_with_rules(self, async_seeded_db):
+        """LLM missing fields should be filled from rules."""
+        with patch('backend.agent.llm.LLMExtractor.is_configured') as mock_config:
+            mock_config.return_value = True
+            with patch('backend.agent.llm.LLMExtractor.extract') as mock_llm:
+                # LLM returns sale without unit
+                mock_llm.return_value = ExtractedIntent(
+                    intent=IntentType.RECORD_SALE,
+                    product_name="Rice",
+                    quantity=5.0,
+                    unit=None,
+                    confidence=0.8,
+                    missing_fields=["unit"],
+                    clarification=None,
+                    extraction_method="llm",
+                )
+                
+                result = await extract_intent("sell 5 kg rice")
+                assert result.intent == IntentType.RECORD_SALE
+                assert result.unit == "kg"
+                assert result.extraction_method == "llm+rules"
+
+    @pytest.mark.asyncio
+    async def test_conflicting_intents_not_merged(self, async_seeded_db):
+        """Conflicting intents should not be merged."""
+        with patch('backend.agent.llm.LLMExtractor.is_configured') as mock_config:
+            mock_config.return_value = True
+            with patch('backend.agent.llm.LLMExtractor.extract') as mock_llm:
+                mock_llm.return_value = ExtractedIntent(
+                    intent=IntentType.RECORD_SALE,
+                    product_name="Rice",
+                    quantity=5.0,
+                    unit="kg",
+                    confidence=0.8,
+                    missing_fields=[],
+                    clarification=None,
+                    extraction_method="llm",
+                )
+                
+                with patch('backend.agent.rule_engine.RuleExtractor.extract_async') as mock_rules:
+                    mock_rules.return_value = ExtractedIntent(
+                        intent=IntentType.ADD_STOCK,
+                        product_name="Rice",
+                        quantity=5.0,
+                        unit="kg",
+                        confidence=0.9,
+                        missing_fields=[],
+                        clarification=None,
+                        extraction_method="rules",
+                    )
+                    
+                    result = await extract_intent("sell 5 kg rice")
+                    # Should not merge conflicting intents
+                    assert result.intent == IntentType.RECORD_SALE
+                    assert "Conflicting" in result.clarification or "conflicting" in result.clarification.lower()
+
+    @pytest.mark.asyncio
+    async def test_conflicting_products_not_merged(self, async_seeded_db):
+        """Conflicting products should not be silently merged."""
+        with patch('backend.agent.llm.LLMExtractor.is_configured') as mock_config:
+            mock_config.return_value = True
+            with patch('backend.agent.llm.LLMExtractor.extract') as mock_llm:
+                mock_llm.return_value = ExtractedIntent(
+                    intent=IntentType.RECORD_SALE,
+                    product_name="Rice",
+                    quantity=5.0,
+                    unit="kg",
+                    confidence=0.8,
+                    missing_fields=[],
+                    clarification=None,
+                    extraction_method="llm",
+                )
+                
+                with patch('backend.agent.rule_engine.RuleExtractor.extract_async') as mock_rules:
+                    mock_rules.return_value = ExtractedIntent(
+                        intent=IntentType.RECORD_SALE,
+                        product_name="Aata",
+                        quantity=5.0,
+                        unit="kg",
+                        confidence=0.9,
+                        missing_fields=[],
+                        clarification=None,
+                        extraction_method="rules",
+                    )
+                    
+                    result = await extract_intent("sell 5 kg rice")
+                    # Should not silently pick one
+                    assert "Conflicting" in result.clarification or "conflicting" in result.clarification.lower()
+
+    @pytest.mark.asyncio
+    async def test_unknown_rule_result_preserves_llm(self, async_seeded_db):
+        """If rules return UNKNOWN, valid LLM result should be preserved."""
+        with patch('backend.agent.llm.LLMExtractor.is_configured') as mock_config:
+            mock_config.return_value = True
+            with patch('backend.agent.llm.LLMExtractor.extract') as mock_llm:
+                mock_llm.return_value = ExtractedIntent(
+                    intent=IntentType.RECORD_SALE,
+                    product_name="Rice",
+                    quantity=5.0,
+                    unit="kg",
+                    confidence=0.9,
+                    missing_fields=[],
+                    clarification=None,
+                    extraction_method="llm",
+                )
+                
+                with patch('backend.agent.rule_engine.RuleExtractor.extract_async') as mock_rules:
+                    mock_rules.return_value = ExtractedIntent(
+                        intent=IntentType.UNKNOWN,
+                        confidence=0.1,
+                        extraction_method="rules",
+                    )
+                    
+                    result = await extract_intent("sell 5 kg rice")
+                    assert result.intent == IntentType.RECORD_SALE
+                    assert result.extraction_method == "llm+rules"
+
+
+class TestAmbiguityHandling:
+    """Test ambiguity handling in extraction."""
+
+    @pytest.mark.asyncio
+    async def test_ambiguous_product_returns_clarification(self, async_seeded_db):
+        """Ambiguous product should return clarification."""
+        result = await extract_intent("Paanch kilo chawal ya aata")
+        assert result.intent == IntentType.UNKNOWN
+        assert result.clarification is not None
+        assert result.product_name is None
+        assert "product_name" in result.missing_fields

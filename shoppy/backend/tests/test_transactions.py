@@ -1,15 +1,14 @@
 """Transaction service tests."""
 
 import pytest
-from backend.database.db import Database, close_database, settings
+
 from backend.services.inventory import find_product_by_name
 from backend.services.transactions import (
-    record_sale,
     get_recent_transactions,
     get_transactions_by_product,
     get_transactions_by_type,
+    record_sale,
 )
-from backend.database.seed import seed_demo_data
 
 
 class TestRecordSale:

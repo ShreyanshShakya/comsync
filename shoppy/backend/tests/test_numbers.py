@@ -1,9 +1,13 @@
 """Number normalization tests."""
 
-import pytest
 from backend.agent.numbers import (
-    normalize_number, extract_all_numbers, is_valid_quantity,
-    normalize_devanagari, extract_digits, extract_english_numbers, extract_hindi_numbers
+    extract_all_numbers,
+    extract_digits,
+    extract_english_numbers,
+    extract_hindi_numbers,
+    is_valid_quantity,
+    normalize_devanagari,
+    normalize_number,
 )
 
 

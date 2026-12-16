@@ -1,9 +1,10 @@
 """Database connection and session management."""
 
-import aiosqlite
-from pathlib import Path
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator, Optional
+from pathlib import Path
+
+import aiosqlite
 
 from backend.config import settings
 
@@ -11,9 +12,9 @@ from backend.config import settings
 class Database:
     """Async SQLite database manager."""
 
-    def __init__(self, db_path: Optional[Path] = None):
+    def __init__(self, db_path: Path | None = None):
         self.db_path = db_path or settings.database_path
-        self._pool: Optional[aiosqlite.Connection] = None
+        self._pool: aiosqlite.Connection | None = None
 
     async def connect(self) -> None:
         """Initialize database connection and enable WAL mode."""
@@ -66,7 +67,7 @@ class Database:
             await self.connect()
         await self._pool.executemany(query, params_list)
 
-    async def fetchone(self, query: str, params: tuple = ()) -> Optional[aiosqlite.Row]:
+    async def fetchone(self, query: str, params: tuple = ()) -> aiosqlite.Row | None:
         """Fetch a single row."""
         if not self._pool:
             await self.connect()
@@ -93,7 +94,7 @@ class Database:
 
 
 # Global database instance
-_db: Optional[Database] = None
+_db: Database | None = None
 
 
 def get_database() -> Database:

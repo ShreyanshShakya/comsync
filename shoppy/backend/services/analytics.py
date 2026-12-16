@@ -1,12 +1,11 @@
 """Analytics and reporting service."""
 
 from dataclasses import dataclass
-from typing import Optional
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from backend.database.db import get_database
 from backend.config import settings
+from backend.database.db import get_database
 
 
 @dataclass
@@ -14,7 +13,7 @@ class ProductSales:
     """Sales breakdown for a single product."""
     product_id: int
     product_name: str
-    category: Optional[str]
+    category: str | None
     quantity_sold: float
     unit: str
     revenue: float
@@ -51,7 +50,7 @@ class DailySummary:
         }
 
 
-def _get_date_bounds(target_date: Optional[date] = None) -> tuple[str, str]:
+def _get_date_bounds(target_date: date | None = None) -> tuple[str, str]:
     """Get start and end timestamps for a given date in app timezone."""
     tz = ZoneInfo(settings.timezone)
     if target_date is None:
@@ -62,7 +61,7 @@ def _get_date_bounds(target_date: Optional[date] = None) -> tuple[str, str]:
     return start, end
 
 
-async def get_daily_summary(target_date: Optional[date] = None) -> DailySummary:
+async def get_daily_summary(target_date: date | None = None) -> DailySummary:
     """
     Get daily sales summary.
 

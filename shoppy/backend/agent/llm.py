@@ -1,11 +1,11 @@
 """OpenRouter LLM client for intent extraction."""
 
 import logging
-import httpx
-from typing import Optional
 
-from backend.config import settings
+import httpx
+
 from backend.agent.schemas import ExtractedIntent
+from backend.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +23,7 @@ class LLMExtractor:
         """Check if LLM is configured."""
         return bool(self.api_key and self.model)
     
-    async def extract(self, text: str) -> Optional[ExtractedIntent]:
+    async def extract(self, text: str) -> ExtractedIntent | None:
         """
         Extract intent using LLM.
         

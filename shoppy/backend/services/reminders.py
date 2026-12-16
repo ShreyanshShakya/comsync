@@ -1,13 +1,12 @@
 """Purchase reminders service."""
 
 from dataclasses import dataclass
-from typing import Optional
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from backend.database.db import get_database
-from backend.services.inventory import find_product_by_name, Product
 from backend.config import settings
+from backend.database.db import get_database
+from backend.services.inventory import find_product_by_name
 
 
 @dataclass
@@ -35,9 +34,9 @@ class PurchaseReminder:
 class ReminderResult:
     """Result of a reminder operation."""
     success: bool
-    reminder: Optional[PurchaseReminder] = None
+    reminder: PurchaseReminder | None = None
     message: str = ""
-    error: Optional[str] = None
+    error: str | None = None
 
 
 def _row_to_reminder(row, product_name: str) -> PurchaseReminder:

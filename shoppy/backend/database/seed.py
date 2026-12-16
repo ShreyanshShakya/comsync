@@ -2,7 +2,6 @@
 
 from backend.database.db import get_database
 
-
 DEMO_PRODUCTS = [
     {
         "name": "Aata",
@@ -98,7 +97,7 @@ DEMO_PRODUCTS = [
 
 # Transliterated Hindi names for fuzzy matching
 TRANSLITERATED_NAMES = {
-    "Rice": ["chawal", "chaaval"],
+    "Rice": ["chawal", "chaawal", "chaaval"],
     "Aata": ["aata", "atta"],
     "Sugar": ["cheeni", "chini"],
     "Milk": ["doodh", "dudh"],

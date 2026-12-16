@@ -1,18 +1,15 @@
 """Transaction recording service."""
 
 from dataclasses import dataclass
-from typing import Optional
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from backend.config import settings
 from backend.database.db import get_database
 from backend.services.inventory import (
     Product,
-    InventoryResult,
-    find_product_by_name,
     validate_sale_quantity,
 )
-from backend.config import settings
 
 
 @dataclass
@@ -44,10 +41,10 @@ class Transaction:
 class SaleResult:
     """Result of a sale operation."""
     success: bool
-    transaction: Optional[Transaction] = None
-    product: Optional[Product] = None
+    transaction: Transaction | None = None
+    product: Product | None = None
     message: str = ""
-    error: Optional[str] = None
+    error: str | None = None
 
 
 def _row_to_transaction(row, product_name: str) -> Transaction:

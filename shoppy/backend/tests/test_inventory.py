@@ -1,17 +1,15 @@
 """Inventory service tests."""
 
 import pytest
-from backend.database.db import Database, close_database, settings
+
 from backend.services.inventory import (
-    find_product_by_name,
-    find_product_by_id,
-    get_all_products,
     add_inventory,
     check_inventory,
+    find_product_by_id,
+    find_product_by_name,
     get_low_stock_products,
     validate_sale_quantity,
 )
-from backend.database.seed import seed_demo_data
 
 
 class TestProductLookup:

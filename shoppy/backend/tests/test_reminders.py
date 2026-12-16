@@ -1,14 +1,13 @@
 """Purchase reminders service tests."""
 
 import pytest
-from backend.database.db import Database, close_database, settings
+
 from backend.services.reminders import (
     create_purchase_reminder,
-    get_pending_reminders,
     get_all_reminders,
+    get_pending_reminders,
     update_reminder_status,
 )
-from backend.database.seed import seed_demo_data
 
 
 class TestCreateReminder:

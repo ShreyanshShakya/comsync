@@ -1,12 +1,12 @@
 """Analytics service tests."""
 
-import pytest
 from datetime import date, timedelta
-from backend.database.db import Database, close_database, settings
-from backend.services.transactions import record_sale
-from backend.services.inventory import find_product_by_name, add_inventory
+
+import pytest
+
 from backend.services.analytics import get_daily_summary, get_sales_by_date_range
-from backend.database.seed import seed_demo_data
+from backend.services.inventory import add_inventory, find_product_by_name
+from backend.services.transactions import record_sale
 
 
 class TestDailySummary:

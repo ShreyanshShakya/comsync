@@ -1,10 +1,10 @@
 """Database tests."""
 
 import pytest
-from backend.database.db import Database, close_database, get_database, settings
+
+from backend.database.db import Database, settings
 from backend.database.seed import seed_demo_data
 from backend.services.inventory import get_all_products
-from backend.services.transactions import get_recent_transactions
 
 
 class TestDatabaseInitialization:

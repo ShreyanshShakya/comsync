@@ -1,9 +1,8 @@
 """Rule engine intent extraction tests."""
 
-import pytest
-from backend.agent.rule_engine import RuleExtractor, classify_intent, extract_unit, normalize_unit
-from backend.agent.schemas import IntentType
 from backend.agent.extractor import extract_intent_sync
+from backend.agent.rule_engine import classify_intent, extract_unit, normalize_unit
+from backend.agent.schemas import IntentType
 
 
 class TestUnitNormalization:

@@ -1,8 +1,6 @@
 """Hindi, Hinglish, and English number normalization (1-100)."""
 
 import re
-from typing import Optional, List
-
 
 # Devanagari digits
 DEVANAGARI_DIGITS = {
@@ -217,14 +215,14 @@ def normalize_devanagari(text: str) -> str:
     return ''.join(DEVANAGARI_DIGITS.get(c, c) for c in text)
 
 
-def extract_digits(text: str) -> List[float]:
+def extract_digits(text: str) -> list[float]:
     """Extract numeric digits from text."""
     pattern = r'\b\d+(?:\.\d+)?\b'
     matches = re.findall(pattern, text)
     return [float(m) for m in matches]
 
 
-def extract_english_numbers(text: str) -> List[float]:
+def extract_english_numbers(text: str) -> list[float]:
     """Extract English number words from text."""
     text_lower = text.lower()
     found = []
@@ -244,7 +242,7 @@ def extract_english_numbers(text: str) -> List[float]:
     return found
 
 
-def extract_hindi_numbers(text: str) -> List[float]:
+def extract_hindi_numbers(text: str) -> list[float]:
     """Extract Hindi number words (transliterated) from text."""
     text_lower = text.lower()
     found = []
@@ -260,7 +258,7 @@ def extract_hindi_numbers(text: str) -> List[float]:
     return found
 
 
-def extract_devanagari_numbers(text: str) -> List[float]:
+def extract_devanagari_numbers(text: str) -> list[float]:
     """Extract Devanagari number words from text."""
     found = []
     # Sort by length (longest first)
@@ -272,7 +270,7 @@ def extract_devanagari_numbers(text: str) -> List[float]:
     return found
 
 
-def normalize_number(text: str) -> Optional[float]:
+def normalize_number(text: str) -> float | None:
     """
     Extract the first recognized number from text.
     
@@ -305,7 +303,7 @@ def normalize_number(text: str) -> Optional[float]:
     return None
 
 
-def extract_all_numbers(text: str) -> List[float]:
+def extract_all_numbers(text: str) -> list[float]:
     """Extract all numbers from text in order of appearance."""
     text = normalize_devanagari(text)
     numbers = []
@@ -345,6 +343,6 @@ def extract_all_numbers(text: str) -> List[float]:
     return [n[1] for n in numbers]
 
 
-def is_valid_quantity(q: Optional[float]) -> bool:
+def is_valid_quantity(q: float | None) -> bool:
     """Check if quantity is valid (positive number)."""
     return q is not None and q > 0

@@ -1,8 +1,9 @@
 """Pydantic schemas for intent extraction."""
 
 from enum import Enum
-from typing import Optional, Literal
-from pydantic import BaseModel, Field, field_validator, ConfigDict
+from typing import Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class IntentType(str, Enum):
@@ -16,37 +17,71 @@ class IntentType(str, Enum):
     UNKNOWN = "UNKNOWN"
 
 
+class ProductResolutionStatus(str, Enum):
+    """Product resolution status."""
+    FOUND = "FOUND"
+    NOT_FOUND = "NOT_FOUND"
+    AMBIGUOUS = "AMBIGUOUS"
+
+
+class ProductCandidate(BaseModel):
+    """A candidate product match."""
+    model_config = ConfigDict(extra="forbid")
+    
+    name: str
+    hindi_name: str | None = None
+    category: str | None = None
+
+
+class Product(BaseModel):
+    """Product information for resolution results."""
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+    
+    product_id: int
+    name: str
+    hindi_name: str | None = None
+    category: str | None = None
+    quantity: float
+    unit: str
+    low_stock_threshold: float
+    selling_price: float
+    created_at: str
+    updated_at: str
+    
+    @property
+    def is_low_stock(self) -> bool:
+        """Check if product is at or below low stock threshold."""
+        return self.quantity <= self.low_stock_threshold
+
+
+class ProductResolutionResult(BaseModel):
+    """Result of product resolution with ambiguity information."""
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+    
+    status: Literal["FOUND", "NOT_FOUND", "AMBIGUOUS"]
+    product: Optional["Product"] = None
+    candidates: list["ProductCandidate"] = Field(default_factory=list)
+    spoken_phrase: str = ""
+
+
 class ExtractedIntent(BaseModel):
     """
     Structured intent extracted from user message.
     
     Both LLM and rule engine must return this schema.
     """
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
     
     intent: IntentType
-    product_name: Optional[str] = None
-    quantity: Optional[float] = None
-    unit: Optional[str] = None
+    product_name: str | None = None
+    quantity: float | None = None
+    unit: str | None = None
     confidence: float = Field(ge=0.0, le=1.0, default=0.0)
     missing_fields: list[str] = Field(default_factory=list)
-    clarification: Optional[str] = None
+    clarification: str | None = None
     extraction_method: Literal["llm", "rules", "llm+rules", "none"] = "none"
-    spoken_product_name: Optional[str] = None  # Original spoken form
-
-    @field_validator('quantity')
-    @classmethod
-    def validate_quantity(cls, v):
-        if v is not None and v <= 0:
-            raise ValueError("Quantity must be positive")
-        return v
-
-    @field_validator('confidence')
-    @classmethod
-    def validate_confidence(cls, v):
-        if not 0.0 <= v <= 1.0:
-            raise ValueError("Confidence must be between 0 and 1")
-        return v
+    spoken_product_name: str | None = None  # Original spoken form
+    product_resolution: Optional["ProductResolutionResult"] = None  # Detailed resolution info
 
 
 # Required fields per intent type
