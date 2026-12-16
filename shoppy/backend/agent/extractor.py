@@ -113,29 +113,32 @@ def _check_conflicts(llm_result: ExtractedIntent, rule_result: ExtractedIntent) 
         )
 
     # Conflict C: Conflicting intents
-    if llm_result.intent != rule_result.intent:
-        if rule_result.intent != IntentType.UNKNOWN and llm_result.intent != IntentType.UNKNOWN:
-            # Both have valid but different intents
-            conflict_clarification = f"Conflicting interpretations: LLM says {llm_result.intent}, rules say {rule_result.intent}. Please clarify."
-            return ExtractedIntent(
-                # UNKNOWN is deliberately non-executable. Never expose either
+    if (
+        llm_result.intent != rule_result.intent
+        and rule_result.intent != IntentType.UNKNOWN
+        and llm_result.intent != IntentType.UNKNOWN
+    ):
+        # Both have valid but different intents
+        conflict_clarification = f"Conflicting interpretations: LLM says {llm_result.intent}, rules say {rule_result.intent}. Please clarify."
+        return ExtractedIntent(
+            # UNKNOWN is deliberately non-executable. Never expose either
                 # interpretation as an actionable transaction after a conflict.
-                intent=IntentType.UNKNOWN,
-                product_name=None,
-                quantity=None,
-                unit=None,
-                confidence=0.0,
-                missing_fields=[],
-                clarification=conflict_clarification,
-                extraction_method="llm+rules",
-                spoken_product_name=(
-                    llm_result.spoken_product_name
-                    or rule_result.spoken_product_name
-                    or llm_result.product_name
-                    or rule_result.product_name
-                ),
-            )
-    
+            intent=IntentType.UNKNOWN,
+            product_name=None,
+            quantity=None,
+            unit=None,
+            confidence=0.0,
+            missing_fields=[],
+            clarification=conflict_clarification,
+            extraction_method="llm+rules",
+            spoken_product_name=(
+                llm_result.spoken_product_name
+                or rule_result.spoken_product_name
+                or llm_result.product_name
+                or rule_result.product_name
+            ),
+        )
+
     # Conflict D: Conflicting products
     if (llm_result.product_name and rule_result.product_name and 
         llm_result.product_name != rule_result.product_name):
