@@ -125,6 +125,28 @@ class TestRecordSale:
         sale_txns = [t for t in txns if t.transaction_type == "SALE"]
         assert len(sale_txns) == 0
 
+    @pytest.mark.asyncio
+    async def test_concurrent_sales_cannot_oversell_stock(self, seeded_db):
+        """Concurrent requests must not sell more stock than is available."""
+        import asyncio
+
+        product = await find_product_by_name("Tea")
+        assert product.quantity == 8
+
+        results = await asyncio.gather(
+            record_sale("Tea", 5, "kg"),
+            record_sale("Tea", 5, "kg"),
+        )
+
+        assert sum(result.success for result in results) == 1
+        rejected = next(result for result in results if not result.success)
+        assert "insufficient stock" in rejected.error.lower()
+
+        product_after = await find_product_by_name("Tea")
+        assert product_after.quantity == 3
+        sales = await get_transactions_by_product(product.product_id)
+        assert sum(t.quantity for t in sales if t.transaction_type == "SALE") == 5
+
 
 class TestTransactionQueries:
     """Test transaction query functions."""
