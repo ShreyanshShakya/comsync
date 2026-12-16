@@ -148,7 +148,7 @@ class TestTransactionConstraints:
         )
 
         # Invalid type
-        with pytest.raises(Exception):
+        with pytest.raises(sqlite3.IntegrityError):
             await temp_db.execute(
                 "INSERT INTO transactions (product_id, transaction_type, quantity) VALUES (?, 'INVALID', 5)",
                 (product["product_id"],),
@@ -161,7 +161,7 @@ class TestReminderConstraints:
     @pytest.mark.asyncio
     async def test_reminder_requires_valid_product(self, temp_db):
         """Test that reminders require valid product_id."""
-        with pytest.raises(Exception):
+        with pytest.raises(sqlite3.IntegrityError):
             await temp_db.execute(
                 "INSERT INTO purchase_reminders (product_id, requested_quantity) VALUES (999, 10)"
             )
@@ -189,7 +189,7 @@ class TestReminderConstraints:
         )
 
         # Invalid status
-        with pytest.raises(Exception):
+        with pytest.raises(sqlite3.IntegrityError):
             await temp_db.execute(
                 "INSERT INTO purchase_reminders (product_id, requested_quantity, status) VALUES (?, 10, 'INVALID')",
                 (product["product_id"],),
