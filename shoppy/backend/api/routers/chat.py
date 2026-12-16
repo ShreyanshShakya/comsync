@@ -86,18 +86,13 @@ async def chat(
                 requires_clarification=True,
                 clarification="Unsupported operation"
             )
-    except Exception as e:
-        # Log the error but return a user-friendly message
+    except Exception:
+        # Unexpected failures are handled by the centralized API exception handler.
         import logging
-        logging.getLogger(__name__).exception(f"Error processing intent {extracted.intent}: {e}")
-        return ChatResponse(
-            success=False,
-            message="An error occurred while processing your request. Please try again.",
-            intent=extracted.intent.value,
-            data=None,
-            requires_clarification=False,
-            clarification=None
+        logging.getLogger(__name__).exception(
+            "Unexpected error processing intent %s", extracted.intent.value
         )
+        raise
 
 
 async def _handle_record_sale(extracted: ExtractedIntent) -> ChatResponse:
