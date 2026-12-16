@@ -46,7 +46,14 @@ def create_app() -> FastAPI:
     )
     register_error_handlers(app)
 
-    from backend.api.routers import analytics, chat, health, inventory, reminders, transactions
+    from backend.api.routers import (
+        analytics,
+        chat,
+        health,
+        inventory,
+        reminders,
+        transactions,
+    )
 
     app.include_router(health.router, prefix="/api", tags=["health"])
     app.include_router(chat.router, prefix="/api", tags=["chat"])
