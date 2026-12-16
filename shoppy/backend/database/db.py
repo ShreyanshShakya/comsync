@@ -1,5 +1,6 @@
 """Database connection and session management."""
 
+import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -15,6 +16,7 @@ class Database:
     def __init__(self, db_path: Path | None = None):
         self.db_path = db_path or settings.database_path
         self._pool: aiosqlite.Connection | None = None
+        self._transaction_lock = asyncio.Lock()
 
     async def connect(self) -> None:
         """Initialize database connection and enable WAL mode."""
@@ -43,16 +45,20 @@ class Database:
 
     @asynccontextmanager
     async def transaction(self) -> AsyncGenerator[aiosqlite.Connection, None]:
-        """Provide a transaction context manager."""
-        if not self._pool:
-            await self.connect()
+        """Provide a serialized transaction context on this connection."""
+        async with self._transaction_lock:
+            if not self._pool:
+                await self.connect()
 
-        async with self._pool.execute("BEGIN IMMEDIATE") as _:
             try:
+                await self._pool.execute("BEGIN IMMEDIATE")
                 yield self._pool
                 await self._pool.execute("COMMIT")
-            except Exception:
-                await self._pool.execute("ROLLBACK")
+            except BaseException:
+                # Also roll back on cancellation so a cancelled request cannot
+                # leave the shared connection inside an open transaction.
+                if self._pool is not None and self._pool.in_transaction:
+                    await self._pool.execute("ROLLBACK")
                 raise
 
     async def execute(self, query: str, params: tuple = ()) -> aiosqlite.Cursor:
