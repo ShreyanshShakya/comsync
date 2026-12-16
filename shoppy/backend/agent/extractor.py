@@ -81,6 +81,37 @@ def _check_conflicts(llm_result: ExtractedIntent, rule_result: ExtractedIntent) 
     Check for conflicts between LLM and rule results.
     Returns a conflict clarification intent if conflicts exist, None otherwise.
     """
+    # A rule-side ambiguous product is a hard stop even if the LLM
+    # confidently selected one candidate from the same utterance.
+    if (
+        rule_result.product_resolution is not None
+        and rule_result.product_resolution.status == "AMBIGUOUS"
+    ):
+        candidates = [
+            candidate.name
+            for candidate in rule_result.product_resolution.candidates
+        ]
+        clarification = (
+            "I found more than one possible product"
+            + (f" ({', '.join(candidates)})" if candidates else "")
+            + ". Which product did you mean?"
+        )
+        return ExtractedIntent(
+            intent=IntentType.UNKNOWN,
+            product_name=None,
+            quantity=None,
+            unit=None,
+            confidence=0.0,
+            missing_fields=[],
+            clarification=clarification,
+            extraction_method="llm+rules",
+            spoken_product_name=(
+                rule_result.spoken_product_name
+                or rule_result.product_resolution.spoken_phrase
+            ),
+            product_resolution=rule_result.product_resolution,
+        )
+
     # Conflict C: Conflicting intents
     if llm_result.intent != rule_result.intent:
         if rule_result.intent != IntentType.UNKNOWN and llm_result.intent != IntentType.UNKNOWN:
