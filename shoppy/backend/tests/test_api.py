@@ -6,7 +6,6 @@ import pytest
 from backend.agent.schemas import ExtractedIntent, IntentType
 from backend.api.app import create_app
 from backend.api.routers import chat as chat_router
-from backend.database.seed import seed_demo_data
 from backend.services.inventory import find_product_by_name
 from backend.services.transactions import record_sale
 
@@ -142,8 +141,13 @@ async def test_request_validation_errors_are_structured(api_app, seeded_db):
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         empty_chat = await client.post("/api/chat", json={"message": ""})
         invalid_limit = await client.get("/api/transactions?limit=0")
+        unsupported_due_date = await client.post(
+            "/api/reminders",
+            json={"product_name": "Rice", "quantity": 2, "due_date": "2026-12-20"},
+        )
 
     assert empty_chat.status_code == 422
     assert empty_chat.json()["success"] is False
     assert empty_chat.json()["error"]["code"] == "VALIDATION_ERROR"
     assert invalid_limit.status_code == 422
+    assert unsupported_due_date.status_code == 422
