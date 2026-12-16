@@ -6,7 +6,11 @@ from zoneinfo import ZoneInfo
 
 from backend.config import settings
 from backend.database.db import get_database
-from backend.services.inventory import Product, _row_to_product, resolve_product_candidates
+from backend.services.inventory import (
+    Product,
+    _row_to_product,
+    resolve_product_candidates,
+)
 
 
 @dataclass
