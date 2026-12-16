@@ -61,10 +61,7 @@ async def get_reminders(
     summary="Create purchase reminder",
     description="Create a new purchase reminder for a product"
 )
-async def create_reminder(
-    request: ReminderCreateRequest,
-    db: Database = Depends(get_db)
-):
+async def create_reminder(request: ReminderCreateRequest):
     """
     Create a new purchase reminder.
     
