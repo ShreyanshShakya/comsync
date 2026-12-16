@@ -87,15 +87,22 @@ def _check_conflicts(llm_result: ExtractedIntent, rule_result: ExtractedIntent) 
             # Both have valid but different intents
             conflict_clarification = f"Conflicting interpretations: LLM says {llm_result.intent}, rules say {rule_result.intent}. Please clarify."
             return ExtractedIntent(
-                intent=llm_result.intent,
-                product_name=llm_result.product_name,
-                quantity=llm_result.quantity,
-                unit=llm_result.unit,
-                confidence=llm_result.confidence,
-                missing_fields=llm_result.missing_fields,
+                # UNKNOWN is deliberately non-executable. Never expose either
+                # interpretation as an actionable transaction after a conflict.
+                intent=IntentType.UNKNOWN,
+                product_name=None,
+                quantity=None,
+                unit=None,
+                confidence=0.0,
+                missing_fields=[],
                 clarification=conflict_clarification,
                 extraction_method="llm+rules",
-                spoken_product_name=llm_result.spoken_product_name,
+                spoken_product_name=(
+                    llm_result.spoken_product_name
+                    or rule_result.spoken_product_name
+                    or llm_result.product_name
+                    or rule_result.product_name
+                ),
             )
     
     # Conflict D: Conflicting products
@@ -103,15 +110,21 @@ def _check_conflicts(llm_result: ExtractedIntent, rule_result: ExtractedIntent) 
         llm_result.product_name != rule_result.product_name):
         conflict_clarification = f"Conflicting products: LLM says {llm_result.product_name}, rules say {rule_result.product_name}. Please clarify."
         return ExtractedIntent(
-            intent=llm_result.intent,
-            product_name=llm_result.product_name,
-            quantity=llm_result.quantity,
-            unit=llm_result.unit,
-            confidence=llm_result.confidence,
-            missing_fields=llm_result.missing_fields + ["product_name"],
+            # Product disagreement is also non-executable; retaining the LLM's
+            # product_name here could allow a downstream caller to sell the wrong item.
+            intent=IntentType.UNKNOWN,
+            product_name=None,
+            quantity=None,
+            unit=None,
+            confidence=0.0,
+            missing_fields=[],
             clarification=conflict_clarification,
             extraction_method="llm+rules",
-            spoken_product_name=llm_result.spoken_product_name,
+            spoken_product_name=(
+                llm_result.spoken_product_name
+                or rule_result.spoken_product_name
+                or f"{llm_result.product_name} / {rule_result.product_name}"
+            ),
         )
     
     return None
@@ -276,29 +289,3 @@ def extract_intent_sync(text: str) -> ExtractedIntent:
     rule_extractor = RuleExtractor()
     result = rule_extractor.extract_sync(text)
     return validate_required_fields(result)
-
-
-def _generate_missing_field_clarification(
-    intent: IntentType, 
-    missing: list[str], 
-    spoken_product: str | None
-) -> str:
-    """Generate clarification message for missing fields."""
-    field_names = {
-        "product_name": "product name",
-        "quantity": "quantity",
-        "unit": "unit (kg, litre, packet, etc.)",
-    }
-    
-    missing_desc = [field_names.get(f, f) for f in missing]
-    
-    if intent == IntentType.RECORD_SALE:
-        return f"To record a sale, I need: {', '.join(missing_desc)}. Example: 'sell 5 kg rice'"
-    elif intent == IntentType.ADD_STOCK:
-        return f"To add stock, I need: {', '.join(missing_desc)}. Example: 'add 10 kg aata'"
-    elif intent == IntentType.CHECK_STOCK:
-        return "To check stock, I need the product name. Example: 'how much rice left'"
-    elif intent == IntentType.PURCHASE_REMINDER:
-        return f"To create a reminder, I need: {', '.join(missing_desc)}. Example: 'remind me to order 10 kg aata'"
-    else:
-        return f"Missing: {', '.join(missing_desc)}"
