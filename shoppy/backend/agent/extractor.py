@@ -122,7 +122,7 @@ def _check_conflicts(llm_result: ExtractedIntent, rule_result: ExtractedIntent) 
         conflict_clarification = f"Conflicting interpretations: LLM says {llm_result.intent}, rules say {rule_result.intent}. Please clarify."
         return ExtractedIntent(
             # UNKNOWN is deliberately non-executable. Never expose either
-                # interpretation as an actionable transaction after a conflict.
+            # interpretation as an actionable transaction after a conflict.
             intent=IntentType.UNKNOWN,
             product_name=None,
             quantity=None,
