@@ -1,0 +1,39 @@
+"""Application configuration management."""
+
+from pathlib import Path
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment variables."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+    )
+
+    # Database
+    database_path: Path = Field(
+        default=Path("./data/shoppy.db"),
+        description="Path to SQLite database file"
+    )
+
+    # Server
+    host: str = Field(default="0.0.0.0", description="Server host")
+    port: int = Field(default=8000, description="Server port")
+
+    # OpenRouter LLM
+    openrouter_api_key: str | None = Field(default=None, description="OpenRouter API key")
+    openrouter_model: str = Field(default="openai/gpt-4o-mini", description="OpenRouter model")
+    openrouter_timeout: float = Field(default=10.0, description="LLM request timeout (seconds)")
+
+    # Timezone
+    timezone: str = Field(default="Asia/Kolkata", description="Application timezone")
+
+    # Demo
+    seed_demo_on_empty: bool = Field(default=True, description="Seed demo data on empty database")
+
+
+settings = Settings()
