@@ -62,30 +62,34 @@ class Database:
                 raise
 
     async def execute(self, query: str, params: tuple = ()) -> aiosqlite.Cursor:
-        """Execute a single query."""
-        if not self._pool:
-            await self.connect()
-        return await self._pool.execute(query, params)
+        """Execute a single query outside an explicit transaction."""
+        async with self._transaction_lock:
+            if not self._pool:
+                await self.connect()
+            return await self._pool.execute(query, params)
 
     async def executemany(self, query: str, params_list: list[tuple]) -> None:
-        """Execute multiple queries."""
-        if not self._pool:
-            await self.connect()
-        await self._pool.executemany(query, params_list)
+        """Execute multiple queries outside an explicit transaction."""
+        async with self._transaction_lock:
+            if not self._pool:
+                await self.connect()
+            await self._pool.executemany(query, params_list)
 
     async def fetchone(self, query: str, params: tuple = ()) -> aiosqlite.Row | None:
-        """Fetch a single row."""
-        if not self._pool:
-            await self.connect()
-        async with self._pool.execute(query, params) as cursor:
-            return await cursor.fetchone()
+        """Fetch a single row outside an explicit transaction."""
+        async with self._transaction_lock:
+            if not self._pool:
+                await self.connect()
+            async with self._pool.execute(query, params) as cursor:
+                return await cursor.fetchone()
 
     async def fetchall(self, query: str, params: tuple = ()) -> list[aiosqlite.Row]:
-        """Fetch all rows."""
-        if not self._pool:
-            await self.connect()
-        async with self._pool.execute(query, params) as cursor:
-            return await cursor.fetchall()
+        """Fetch all rows outside an explicit transaction."""
+        async with self._transaction_lock:
+            if not self._pool:
+                await self.connect()
+            async with self._pool.execute(query, params) as cursor:
+                return await cursor.fetchall()
 
     async def init_schema(self) -> None:
         """Initialize database schema using executescript."""
