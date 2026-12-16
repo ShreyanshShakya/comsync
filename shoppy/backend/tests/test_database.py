@@ -1,5 +1,7 @@
 """Database tests."""
 
+import sqlite3
+
 import pytest
 
 from backend.database.db import Database, settings
@@ -95,7 +97,7 @@ class TestProductConstraints:
     @pytest.mark.asyncio
     async def test_products_require_name(self, temp_db):
         """Test that products require a name."""
-        with pytest.raises(Exception):
+        with pytest.raises(sqlite3.IntegrityError):
             await temp_db.execute(
                 "INSERT INTO products (quantity, unit) VALUES (10, 'kg')"
             )
