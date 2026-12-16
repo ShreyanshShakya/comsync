@@ -1,8 +1,8 @@
 """Health check endpoint."""
 
+import sqlite3
 from typing import Annotated
 
-import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from backend.api.dependencies import get_db
