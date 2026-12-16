@@ -61,10 +61,25 @@ class LLMExtractor:
                     return None
                 
                 resp.raise_for_status()
-                data = resp.json()
-                
-                # Parse response
-                content = data.get("choices", [{}])[0].get("message", {}).get("content", "")
+                try:
+                    data = resp.json()
+                except json.JSONDecodeError as e:
+                    logger.warning(f"Invalid JSON response from OpenRouter: {e}")
+                    return None
+
+                # Validate the response envelope before reading nested fields.
+                if not isinstance(data, dict):
+                    logger.warning("Unexpected response format from OpenRouter")
+                    return None
+                choices = data.get("choices")
+                if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+                    logger.warning("OpenRouter response did not contain a valid choice")
+                    return None
+                message = choices[0].get("message")
+                if not isinstance(message, dict):
+                    logger.warning("OpenRouter response did not contain a valid message")
+                    return None
+                content = message.get("content", "")
                 if not content:
                     logger.warning("Empty response from LLM")
                     return None
