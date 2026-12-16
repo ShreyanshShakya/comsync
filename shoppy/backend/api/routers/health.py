@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-import aiosqlite
+import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from backend.api.dependencies import get_db
@@ -28,7 +28,7 @@ async def health_check(db: Annotated[Database, Depends(get_db)]):
         # Verify database connectivity
         await db.fetchone("SELECT 1")
         db_status = "connected"
-    except aiosqlite.Error:
+    except sqlite3.Error:
         db_status = "disconnected"
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
