@@ -721,3 +721,44 @@ class TestPhase221Regressions:
         result = await resolve_product_candidates("Brown Rice")
         assert result.status == "FOUND"
         assert result.product.name == "Brown Rice"
+
+
+    @pytest.mark.asyncio
+    async def test_rule_product_ambiguity_overrides_complete_llm_selection(self, async_seeded_db):
+        """A complete LLM result cannot bypass an ambiguity found in the utterance."""
+        from backend.agent.schemas import ProductCandidate, ProductResolutionResult
+
+        with patch("backend.agent.llm.LLMExtractor.is_configured", return_value=True):
+            with patch("backend.agent.llm.LLMExtractor.extract", return_value=ExtractedIntent(
+                intent=IntentType.RECORD_SALE,
+                product_name="Rice",
+                quantity=5.0,
+                unit="kg",
+                confidence=0.99,
+                extraction_method="llm",
+            )):
+                with patch("backend.agent.rule_engine.RuleExtractor.extract_async", return_value=ExtractedIntent(
+                    intent=IntentType.RECORD_SALE,
+                    product_name=None,
+                    quantity=5.0,
+                    unit="kg",
+                    confidence=0.5,
+                    extraction_method="rules",
+                    spoken_product_name="rice or aata",
+                    product_resolution=ProductResolutionResult(
+                        status="AMBIGUOUS",
+                        candidates=[
+                            ProductCandidate(name="Rice"),
+                            ProductCandidate(name="Aata"),
+                        ],
+                        spoken_phrase="rice or aata",
+                    ),
+                )):
+                    result = await extract_intent("sell 5 kg rice or aata")
+        assert result.intent == IntentType.UNKNOWN
+        assert result.product_name is None
+        assert result.quantity is None
+        assert result.unit is None
+        assert result.clarification is not None
+        assert "Rice" in result.clarification
+        assert "Aata" in result.clarification
