@@ -17,8 +17,7 @@ router = APIRouter()
     summary="Get all products",
     description="Retrieve all products with current stock levels"
 )
-async def get_inventory(
-):
+async def get_inventory():
     """
     Get all products with their current inventory.
     
@@ -52,9 +51,7 @@ async def get_inventory(
     summary="Get low stock products",
     description="Retrieve products at or below their low stock threshold"
 )
-async def get_low_stock(
-    db: Database = Depends(get_db)
-):
+async def get_low_stock():
     """
     Get products that are at or below their low stock threshold.
     
