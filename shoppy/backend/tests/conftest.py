@@ -43,3 +43,10 @@ async def seeded_db(temp_db):
     """Database with demo data seeded."""
     await seed_demo_data()
     return temp_db
+
+
+@pytest_asyncio.fixture
+async def async_seeded_db(temp_db):
+    """Database with demo data seeded for async tests."""
+    await seed_demo_data()
+    return temp_db

@@ -2,7 +2,7 @@
 
 from enum import Enum
 from typing import Optional, Literal
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, ConfigDict
 
 
 class IntentType(str, Enum):
@@ -22,6 +22,8 @@ class ExtractedIntent(BaseModel):
     
     Both LLM and rule engine must return this schema.
     """
+    model_config = ConfigDict(extra="forbid")
+    
     intent: IntentType
     product_name: Optional[str] = None
     quantity: Optional[float] = None
@@ -29,7 +31,7 @@ class ExtractedIntent(BaseModel):
     confidence: float = Field(ge=0.0, le=1.0, default=0.0)
     missing_fields: list[str] = Field(default_factory=list)
     clarification: Optional[str] = None
-    extraction_method: Literal["llm", "rules", "none"] = "none"
+    extraction_method: Literal["llm", "rules", "llm+rules", "none"] = "none"
     spoken_product_name: Optional[str] = None  # Original spoken form
 
     @field_validator('quantity')

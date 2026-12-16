@@ -190,11 +190,11 @@ ENGLISH_NUMBERS = {
     "eighty": 80, "ninety": 90, "hundred": 100,
 }
 
-# Compound numbers (21-99) + hundreds
+# Compound numbers (21-99) + hundreds - FIXED: twenty eight = 28 (was 27)
 ENGLISH_COMPOUNDS = {
     "one hundred": 100,
     "twenty one": 21, "twenty two": 22, "twenty three": 23, "twenty four": 24, "twenty five": 25,
-    "twenty six": 26, "twenty seven": 27, "twenty eight": 27, "twenty nine": 29,
+    "twenty six": 26, "twenty seven": 27, "twenty eight": 28, "twenty nine": 29,
     "thirty one": 31, "thirty two": 32, "thirty three": 33, "thirty four": 34, "thirty five": 35,
     "thirty six": 36, "thirty seven": 37, "thirty eight": 38, "thirty nine": 39,
     "forty one": 41, "forty two": 42, "forty three": 43, "forty four": 44, "forty five": 45,

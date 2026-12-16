@@ -211,7 +211,7 @@ class TestExtractorIntegration:
     """Test full extractor with fallback."""
 
     @pytest.mark.asyncio
-    async def test_llm_to_rules_fallback(self):
+    async def test_llm_to_rules_fallback(self, async_seeded_db):
         """Test LLM failure falls back to rules."""
         with patch('backend.agent.llm.LLMExtractor.extract') as mock_llm:
             mock_llm.return_value = None  # LLM fails
@@ -222,7 +222,7 @@ class TestExtractorIntegration:
             assert result.extraction_method == "rules"
 
     @pytest.mark.asyncio
-    async def test_llm_invalid_intent_fallback(self):
+    async def test_llm_invalid_intent_fallback(self, async_seeded_db):
         """Test LLM returning invalid intent falls back to rules."""
         with patch('backend.agent.llm.LLMExtractor.extract') as mock_llm:
             mock_llm.return_value = ExtractedIntent(
@@ -236,7 +236,7 @@ class TestExtractorIntegration:
             assert result.extraction_method == "rules"
 
     @pytest.mark.asyncio
-    async def test_llm_missing_fields_fallback(self):
+    async def test_llm_missing_fields_fallback(self, async_seeded_db):
         """Test LLM missing required fields triggers clarification."""
         with patch('backend.agent.llm.LLMExtractor.extract') as mock_llm:
             # LLM returns sale without quantity/unit
@@ -258,7 +258,7 @@ class TestExtractorIntegration:
             assert result.clarification is not None
 
     @pytest.mark.asyncio
-    async def test_no_api_key_uses_rules(self):
+    async def test_no_api_key_uses_rules(self, async_seeded_db):
         """Test no API key uses rules directly."""
         with patch('backend.agent.llm.LLMExtractor.is_configured') as mock_config:
             mock_config.return_value = False
@@ -268,7 +268,7 @@ class TestExtractorIntegration:
             assert result.extraction_method == "rules"
 
     @pytest.mark.asyncio
-    async def test_unknown_intent_from_llm(self):
+    async def test_unknown_intent_from_llm(self, async_seeded_db):
         """Test LLM returning UNKNOWN falls back to rules."""
         with patch('backend.agent.llm.LLMExtractor.extract') as mock_llm:
             mock_llm.return_value = ExtractedIntent(
@@ -286,7 +286,7 @@ class TestDatabaseIsolation:
     """Verify extraction doesn't modify database."""
 
     @pytest.mark.asyncio
-    async def test_no_db_changes_during_extraction(self, seeded_db):
+    async def test_no_db_changes_during_extraction(self, async_seeded_db):
         """Ensure extraction is read-only."""
         from backend.services.inventory import get_all_products
         from backend.services.transactions import get_recent_transactions
@@ -318,7 +318,7 @@ class TestEndToEnd:
     """End-to-end extraction tests matching spec examples."""
 
     @pytest.mark.asyncio
-    async def test_spec_examples(self):
+    async def test_spec_examples(self, async_seeded_db):
         """Test all examples from specification."""
         test_cases = [
             # (input, expected_intent, expected_product, expected_qty, expected_unit)
@@ -345,7 +345,7 @@ class TestEndToEnd:
                 assert result.unit == unit, f"Unit mismatch for: {text}"
 
     @pytest.mark.asyncio
-    async def test_clarification_examples(self):
+    async def test_clarification_examples(self, async_seeded_db):
         """Test clarification cases from spec."""
         # Missing quantity
         result = await extract_intent("Chawal bech do")
@@ -358,10 +358,10 @@ class TestEndToEnd:
         assert result.intent == IntentType.RECORD_SALE
         assert "product_name" in result.missing_fields
         
-        # Ambiguous product
+        # Ambiguous product - no explicit verb
         result = await extract_intent("Paanch kilo chawal ya aata?")
-        assert result.intent == IntentType.RECORD_SALE
-        # Should have clarification about ambiguity
+        assert result.intent == IntentType.UNKNOWN
+        assert result.clarification is not None
         
         # Unknown
         result = await extract_intent("Tell me a joke")

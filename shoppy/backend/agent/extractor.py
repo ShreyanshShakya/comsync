@@ -72,15 +72,68 @@ def _generate_missing_field_clarification(
         return f"Missing: {', '.join(missing_desc)}"
 
 
+def _merge_extraction_results(
+    llm_result: ExtractedIntent,
+    rule_result: ExtractedIntent
+) -> ExtractedIntent:
+    """
+    Merge LLM and rule extraction results.
+    Prefers LLM values where available, falls back to rules for missing fields.
+    """
+    # If LLM result is complete (all required fields present), prefer it
+    llm_required = REQUIRED_FIELDS.get(llm_result.intent, [])
+    llm_complete = all(getattr(llm_result, field) is not None for field in llm_required)
+    
+    if llm_complete:
+        return llm_result
+    
+    # LLM incomplete - try to fill missing fields from rule result
+    merged_intent = llm_result.intent
+    if rule_result.intent != IntentType.UNKNOWN and rule_result.confidence > llm_result.confidence:
+        # Rule engine more confident about intent
+        merged_intent = rule_result.intent
+    
+    # Merge fields: prefer LLM, fall back to rules
+    product_name = llm_result.product_name or rule_result.product_name
+    quantity = llm_result.quantity if llm_result.quantity is not None else rule_result.quantity
+    unit = llm_result.unit or rule_result.unit
+    spoken_product = llm_result.spoken_product_name or rule_result.spoken_product_name
+    
+    # Use higher confidence
+    confidence = max(llm_result.confidence, rule_result.confidence)
+    
+    # Combine missing fields
+    missing = list(set(llm_result.missing_fields) | set(rule_result.missing_fields))
+    
+    # Generate clarification if still missing fields
+    clarification = None
+    if missing:
+        clarification = _generate_missing_field_clarification(
+            merged_intent, missing, spoken_product
+        )
+    
+    return ExtractedIntent(
+        intent=merged_intent,
+        product_name=product_name,
+        quantity=quantity,
+        unit=unit,
+        confidence=confidence,
+        missing_fields=missing,
+        clarification=clarification,
+        extraction_method="llm+rules",
+        spoken_product_name=spoken_product,
+    )
+
+
 async def extract_intent(text: str) -> ExtractedIntent:
     """
-    Main entry point for intent extraction.
+    Main entry point for intent extraction (async).
     
     Pipeline:
     1. Try LLM extraction (if configured)
     2. Validate LLM response
-    3. On ANY failure, fallback to rule engine
-    4. Validate rule engine response
+    3. If LLM result incomplete, try rule engine for missing fields
+    4. Merge results (prefer LLM, fall back to rules for missing fields)
     5. Return validated ExtractedIntent
     """
     if not text or not text.strip():
@@ -99,29 +152,39 @@ async def extract_intent(text: str) -> ExtractedIntent:
         
         if llm_result:
             logger.debug(f"LLM extraction succeeded: {llm_result.intent}")
-            # Validate required fields
-            validated = validate_required_fields(llm_result)
-            return validated
+            # Check if LLM result is complete
+            llm_required = REQUIRED_FIELDS.get(llm_result.intent, [])
+            llm_complete = all(getattr(llm_result, field) is not None for field in llm_required)
+            
+            if llm_complete:
+                logger.debug("LLM result complete, returning")
+                return validate_required_fields(llm_result)
+            
+            logger.debug("LLM result incomplete, trying rules for missing fields")
         else:
             logger.debug("LLM extraction failed, falling back to rules")
     else:
         logger.debug("LLM not configured, using rules")
+        llm_result = None
     
-    # Step 2: Fallback to rule engine
+    # Step 2: Fallback to rule engine (async)
     rule_extractor = RuleExtractor()
-    rule_result = rule_extractor.extract(text)
+    rule_result = await rule_extractor.extract_async(text)
     
     logger.debug(f"Rule extraction: {rule_result.intent} (confidence: {rule_result.confidence})")
     
-    # Step 3: Validate required fields for rule result too
-    validated = validate_required_fields(rule_result)
+    # Step 3: Merge results if both available
+    if llm_result:
+        logger.debug("Merging LLM and rule results")
+        merged = _merge_extraction_results(llm_result, rule_result)
+        return validate_required_fields(merged)
     
-    return validated
+    # Step 4: Only rule result available
+    return validate_required_fields(rule_result)
 
 
-# Synchronous version for testing
 def extract_intent_sync(text: str) -> ExtractedIntent:
-    """Synchronous version using only rule engine."""
+    """Synchronous version using only rule engine (sync)."""
     if not text or not text.strip():
         return ExtractedIntent(
             intent=IntentType.UNKNOWN,
@@ -131,5 +194,120 @@ def extract_intent_sync(text: str) -> ExtractedIntent:
         )
     
     rule_extractor = RuleExtractor()
-    result = rule_extractor.extract(text)
+    result = rule_extractor.extract_sync(text)
     return validate_required_fields(result)
+
+
+def validate_required_fields(intent: ExtractedIntent) -> ExtractedIntent:
+    """
+    Validate required fields for the intent type.
+    Returns modified intent with missing_fields populated and clarification if needed.
+    """
+    if intent.intent == IntentType.UNKNOWN:
+        return intent
+    
+    required = REQUIRED_FIELDS.get(intent.intent, [])
+    missing = []
+    
+    for field in required:
+        value = getattr(intent, field)
+        if value is None:
+            missing.append(field)
+    
+    # Create new intent with updated missing fields
+    if missing:
+        # Generate clarification for missing fields
+        clarification = _generate_missing_field_clarification(intent.intent, missing, intent.spoken_product_name)
+        
+        return ExtractedIntent(
+            intent=intent.intent,
+            product_name=intent.product_name,
+            quantity=intent.quantity,
+            unit=intent.unit,
+            confidence=intent.confidence,
+            missing_fields=missing,
+            clarification=clarification,
+            extraction_method=intent.extraction_method,
+            spoken_product_name=intent.spoken_product_name,
+        )
+    
+    return intent
+
+
+def _generate_missing_field_clarification(
+    intent: IntentType, 
+    missing: list[str], 
+    spoken_product: Optional[str]
+) -> str:
+    """Generate clarification message for missing fields."""
+    field_names = {
+        "product_name": "product name",
+        "quantity": "quantity",
+        "unit": "unit (kg, litre, packet, etc.)",
+    }
+    
+    missing_desc = [field_names.get(f, f) for f in missing]
+    
+    if intent == IntentType.RECORD_SALE:
+        return f"To record a sale, I need: {', '.join(missing_desc)}. Example: 'sell 5 kg rice'"
+    elif intent == IntentType.ADD_STOCK:
+        return f"To add stock, I need: {', '.join(missing_desc)}. Example: 'add 10 kg aata'"
+    elif intent == IntentType.CHECK_STOCK:
+        return f"To check stock, I need the product name. Example: 'how much rice left'"
+    elif intent == IntentType.PURCHASE_REMINDER:
+        return f"To create a reminder, I need: {', '.join(missing_desc)}. Example: 'remind me to order 10 kg aata'"
+    else:
+        return f"Missing: {', '.join(missing_desc)}"
+
+
+def _merge_extraction_results(
+    llm_result: ExtractedIntent,
+    rule_result: ExtractedIntent
+) -> ExtractedIntent:
+    """
+    Merge LLM and rule extraction results.
+    Prefers LLM values where available, falls back to rules for missing fields.
+    """
+    # If LLM result is complete (all required fields present), prefer it
+    llm_required = REQUIRED_FIELDS.get(llm_result.intent, [])
+    llm_complete = all(getattr(llm_result, field) is not None for field in llm_required)
+    
+    if llm_complete:
+        return llm_result
+    
+    # LLM incomplete - try to fill missing fields from rule result
+    merged_intent = llm_result.intent
+    if rule_result.intent != IntentType.UNKNOWN and rule_result.confidence > llm_result.confidence:
+        # Rule engine more confident about intent
+        merged_intent = rule_result.intent
+    
+    # Merge fields: prefer LLM, fall back to rules
+    product_name = llm_result.product_name or rule_result.product_name
+    quantity = llm_result.quantity if llm_result.quantity is not None else rule_result.quantity
+    unit = llm_result.unit or rule_result.unit
+    spoken_product = llm_result.spoken_product_name or rule_result.spoken_product_name
+    
+    # Use higher confidence
+    confidence = max(llm_result.confidence, rule_result.confidence)
+    
+    # Combine missing fields
+    missing = list(set(llm_result.missing_fields) | set(rule_result.missing_fields))
+    
+    # Generate clarification if still missing fields
+    clarification = None
+    if missing:
+        clarification = _generate_missing_field_clarification(
+            merged_intent, missing, spoken_product
+        )
+    
+    return ExtractedIntent(
+        intent=merged_intent,
+        product_name=product_name,
+        quantity=quantity,
+        unit=unit,
+        confidence=confidence,
+        missing_fields=missing,
+        clarification=clarification,
+        extraction_method="llm+rules",
+        spoken_product_name=spoken_product,
+    )

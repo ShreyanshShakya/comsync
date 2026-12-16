@@ -239,6 +239,7 @@ class TestMissingFields:
         result = extract_intent_sync("chawal bech do")
         assert result.intent == IntentType.RECORD_SALE
         assert result.product_name == "Rice"
+        # "do" is a verb here, not a number - quantity should be None
         assert result.quantity is None
         assert "quantity" in result.missing_fields
         assert result.clarification is not None
@@ -279,14 +280,16 @@ class TestAmbiguousProducts:
     """Test ambiguous product handling."""
 
     def test_ambiguous_chawal_ya_aata(self):
-        """Paanch kilo chawal ya aata?"""
+        """Paanch kilo chawal ya aata? - ambiguous product, no explicit verb."""
         result = extract_intent_sync("paanch kilo chawal ya aata")
-        # Should pick one but note ambiguity
-        assert result.intent == IntentType.RECORD_SALE
+        # No explicit verb (bech/sell/add) - should be UNKNOWN with clarification
+        assert result.intent == IntentType.UNKNOWN
         assert result.quantity == 5.0
         assert result.unit == "kg"
-        # Product resolution may pick first match
-        assert result.product_name in ["Rice", "Aata"]
+        # Product should be unresolved due to ambiguity
+        assert result.product_name is None
+        assert "product_name" in result.missing_fields
+        assert result.clarification is not None
 
 
 class TestUnknownIntent:
