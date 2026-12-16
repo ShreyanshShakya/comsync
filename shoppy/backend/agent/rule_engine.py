@@ -41,7 +41,7 @@ INTENT_PATTERNS = [
     # DAILY_SUMMARY - must come before RECORD_SALE to avoid "sales"/"becha"/"bechi" matching
     (IntentType.DAILY_SUMMARY, [
         r"\b(daily|summary|report|total|kamai|kamai hui|sale report)\b",
-        r"\b(aaj ki sale|aaj kitna|today sale|today's sale|daily summary|today's report)\b",
+        r"\b(aaj ki sale|aaj kitna|today sale|today sales|today's sale|today's sales|daily summary|today's report)\b",
     ], 0.95),
     
     # PURCHASE_REMINDER
