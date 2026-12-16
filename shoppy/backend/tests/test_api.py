@@ -151,3 +151,30 @@ async def test_request_validation_errors_are_structured(api_app, seeded_db):
     assert empty_chat.json()["error"]["code"] == "VALIDATION_ERROR"
     assert invalid_limit.status_code == 422
     assert unsupported_due_date.status_code == 422
+
+@pytest.mark.asyncio
+async def test_chat_insufficient_stock_does_not_mutate_inventory(
+    api_app, seeded_db, monkeypatch
+):
+    async def fake_extract_intent(_message):
+        return ExtractedIntent(
+            intent=IntentType.RECORD_SALE,
+            product_name="Tea",
+            quantity=10,
+            unit="kg",
+            confidence=1.0,
+            extraction_method="rules",
+        )
+
+    monkeypatch.setattr(chat_router, "extract_intent", fake_extract_intent)
+    before = await find_product_by_name("Tea")
+
+    transport = httpx.ASGITransport(app=api_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post("/api/chat", json={"message": "sell 10 kg tea"})
+
+    after = await find_product_by_name("Tea")
+    assert response.status_code == 200
+    assert response.json()["success"] is False
+    assert "insufficient stock" in response.json()["message"].lower()
+    assert after.quantity == before.quantity
