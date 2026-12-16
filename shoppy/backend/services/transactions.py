@@ -8,7 +8,8 @@ from backend.config import settings
 from backend.database.db import get_database
 from backend.services.inventory import (
     Product,
-    validate_sale_quantity,
+    _row_to_product,
+    resolve_product_candidates,
 )
 
 
@@ -63,80 +64,118 @@ def _row_to_transaction(row, product_name: str) -> Transaction:
 
 async def record_sale(product_name: str, quantity: float, unit: str) -> SaleResult:
     """
-    Record a sale transaction.
+    Record a sale with inventory validation and mutation in one transaction.
 
-    Args:
-        product_name: Product name (English or Hindi)
-        quantity: Quantity sold (must be positive)
-        unit: Unit of measurement (must match product's unit)
-
-    Returns:
-        SaleResult with transaction details or error
+    The product name is resolved before acquiring the write lock. The current
+    stock, unit, conditional decrement, and transaction insert are then handled
+    under BEGIN IMMEDIATE so concurrent requests cannot oversell inventory.
     """
-    # Validate sale
-    validation = await validate_sale_quantity(product_name, quantity, unit)
-    if not validation.success:
-        return SaleResult(
-            success=False,
-            product=validation.product,
-            error=validation.error,
-        )
+    if quantity <= 0:
+        return SaleResult(success=False, error="Quantity must be positive")
 
-    product = validation.product
-    assert product is not None
-
-    # Calculate amounts
-    unit_price = product.selling_price
-    total_amount = quantity * unit_price
-    new_quantity = product.quantity - quantity
+    resolution = await resolve_product_candidates(product_name)
+    if resolution.status != "FOUND" or resolution.product is None:
+        if resolution.status == "AMBIGUOUS":
+            candidates = ", ".join(c.name for c in resolution.candidates)
+            error = f"Ambiguous product '{product_name}'. Please choose one: {candidates}"
+        else:
+            error = f"Product '{product_name}' not found"
+        return SaleResult(success=False, error=error)
 
     db = get_database()
     tz = ZoneInfo(settings.timezone)
     timestamp = datetime.now(tz).isoformat()
 
     async with db.transaction() as conn:
-        # Decrease inventory
-        await conn.execute(
-            "UPDATE products SET quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE product_id = ?",
-            (new_quantity, product.product_id),
+        # Re-read under the write lock: the earlier resolver result may be stale.
+        cursor = await conn.execute(
+            "SELECT * FROM products WHERE product_id = ?",
+            (resolution.product.product_id,),
         )
+        product_row = await cursor.fetchone()
+        if product_row is None:
+            return SaleResult(success=False, error=f"Product '{product_name}' not found")
 
-        # Insert SALE transaction
+        product = _row_to_product(product_row)
+        if product.unit.casefold() != unit.casefold():
+            return SaleResult(
+                success=False,
+                product=product,
+                error=f"Unit mismatch: product uses '{product.unit}', got '{unit}'",
+            )
+
+        if product.quantity < quantity:
+            return SaleResult(
+                success=False,
+                product=product,
+                error=(
+                    f"Insufficient stock: only {product.quantity} {product.unit} "
+                    f"available, requested {quantity} {unit}"
+                ),
+            )
+
+        unit_price = product.selling_price
+        total_amount = quantity * unit_price
+
+        # The predicate is a second guard against overselling and documents the
+        # invariant at the database mutation boundary.
+        update_cursor = await conn.execute(
+            """
+            UPDATE products
+            SET quantity = quantity - ?, updated_at = CURRENT_TIMESTAMP
+            WHERE product_id = ? AND quantity >= ?
+            """,
+            (quantity, product.product_id, quantity),
+        )
+        if update_cursor.rowcount != 1:
+            cursor = await conn.execute(
+                "SELECT * FROM products WHERE product_id = ?",
+                (product.product_id,),
+            )
+            current_row = await cursor.fetchone()
+            current = _row_to_product(current_row) if current_row else None
+            available = current.quantity if current else 0
+            return SaleResult(
+                success=False,
+                product=current,
+                error=(
+                    f"Insufficient stock: only {available} {unit} available, "
+                    f"requested {quantity} {unit}"
+                ),
+            )
+
         cursor = await conn.execute(
             """
-            INSERT INTO transactions (product_id, transaction_type, quantity, unit_price, total_amount, timestamp)
+            INSERT INTO transactions
+                (product_id, transaction_type, quantity, unit_price, total_amount, timestamp)
             VALUES (?, 'SALE', ?, ?, ?, ?)
             """,
             (product.product_id, quantity, unit_price, total_amount, timestamp),
         )
         transaction_id = cursor.lastrowid
 
-        # Fetch the created transaction
-        row = await conn.execute(
+        cursor = await conn.execute(
             "SELECT * FROM transactions WHERE transaction_id = ?",
             (transaction_id,),
         )
-        txn_row = await row.fetchone()
+        transaction_row = await cursor.fetchone()
 
-    transaction = _row_to_transaction(txn_row, product.name)
-    updated_product = Product(
-        product_id=product.product_id,
-        name=product.name,
-        hindi_name=product.hindi_name,
-        category=product.category,
-        quantity=new_quantity,
-        unit=product.unit,
-        low_stock_threshold=product.low_stock_threshold,
-        selling_price=product.selling_price,
-        created_at=product.created_at,
-        updated_at=datetime.now(tz).isoformat(),
-    )
+        cursor = await conn.execute(
+            "SELECT * FROM products WHERE product_id = ?",
+            (product.product_id,),
+        )
+        updated_row = await cursor.fetchone()
+        updated_product = _row_to_product(updated_row)
 
+    transaction = _row_to_transaction(transaction_row, product.name)
     return SaleResult(
         success=True,
         transaction=transaction,
         product=updated_product,
-        message=f"Sale recorded: {quantity} {unit} of {product.name} for ₹{total_amount:.2f}. Remaining: {new_quantity} {unit}",
+        message=(
+            f"Sale recorded: {quantity} {unit} of {product.name} for "
+            f"₹{total_amount:.2f}. Remaining: {updated_product.quantity} {unit}"
+        ),
     )
 
 

@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     host: str = Field(default="0.0.0.0", description="Server host")
     port: int = Field(default=8000, description="Server port")
 
+    # Explicit browser origins; same-origin deployments need no CORS entry.
+    cors_origins: list[str] = Field(default_factory=list, description="Allowed browser origins")
+
     # OpenRouter LLM
     openrouter_api_key: str | None = Field(default=None, description="OpenRouter API key")
     openrouter_model: str = Field(default="openai/gpt-4o-mini", description="OpenRouter model")

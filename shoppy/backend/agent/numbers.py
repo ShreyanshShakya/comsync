@@ -251,10 +251,11 @@ def extract_hindi_numbers(text: str) -> list[float]:
     sorted_keys = sorted(all_hindi.keys(), key=len, reverse=True)
     for word in sorted_keys:
         canonical = HINDI_VARIATIONS.get(word, word)
-        if canonical in HINDI_NUMBERS:
-            if re.search(r'\b' + re.escape(word) + r'\b', text_lower):
-                found.append(HINDI_NUMBERS[canonical])
-                return found
+        if canonical in HINDI_NUMBERS and re.search(
+            r"\b" + re.escape(word) + r"\b", text_lower
+        ):
+            found.append(HINDI_NUMBERS[canonical])
+            return found
     return found
 
 
