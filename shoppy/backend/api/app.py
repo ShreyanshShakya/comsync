@@ -64,8 +64,10 @@ def create_app() -> FastAPI:
     app.include_router(analytics.router, prefix="/api", tags=["analytics"])
     app.include_router(reminders.router, prefix="/api", tags=["reminders"])
 
-    # Mount the browser client last so it cannot shadow API routes.
+    # Serve assets explicitly, then use the root mount for the HTML application.
+    # Mount the root last so it cannot shadow API or /static routes.
     static_dir = Path(__file__).resolve().parent.parent / "static"
+    app.mount("/static", StaticFiles(directory=static_dir), name="static")
     app.mount("/", StaticFiles(directory=static_dir, html=True), name="frontend")
     return app
 
