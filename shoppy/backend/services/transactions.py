@@ -1,6 +1,8 @@
 """Transaction recording service."""
 
 from dataclasses import dataclass
+import hashlib
+import json
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -64,7 +66,9 @@ def _row_to_transaction(row, product_name: str) -> Transaction:
     )
 
 
-async def record_sale(product_name: str, quantity: float, unit: str) -> SaleResult:
+async def record_sale(
+    product_name: str, quantity: float, unit: str, request_id: str | None = None
+) -> SaleResult:
     """
     Record a sale with inventory validation and mutation in one transaction.
 
@@ -90,7 +94,56 @@ async def record_sale(product_name: str, quantity: float, unit: str) -> SaleResu
     tz = ZoneInfo(settings.timezone)
     timestamp = datetime.now(tz).isoformat()
 
+    fingerprint = hashlib.sha256(
+        json.dumps(
+            {
+                "product_name": product.name.casefold(),
+                "quantity": float(quantity),
+                "unit": unit.casefold(),
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+    ).hexdigest()
+
     async with db.transaction() as conn:
+        # A repeated request ID returns the original sale instead of mutating stock.
+        if request_id:
+            cursor = await conn.execute(
+                """
+                SELECT t.*, p.name AS product_name, p.quantity AS current_quantity,
+                       p.unit AS current_unit, p.low_stock_threshold,
+                       p.selling_price, p.hindi_name, p.category,
+                       p.created_at, p.updated_at
+                FROM transactions t
+                JOIN products p ON p.product_id = t.product_id
+                WHERE t.request_id = ? AND t.transaction_type = 'SALE'
+                """,
+                (request_id,),
+            )
+            existing = await cursor.fetchone()
+            if existing:
+                if existing["request_fingerprint"] != fingerprint:
+                    return SaleResult(
+                        success=False,
+                        error="This request ID has already been used for a different sale.",
+                    )
+                current_product = _row_to_product(existing)
+                original_transaction = _row_to_transaction(
+                    existing, existing["product_name"]
+                )
+                return SaleResult(
+                    success=True,
+                    transaction=original_transaction,
+                    product=current_product,
+                    message=(
+                        f"Sale was already recorded: {existing['quantity']} "
+                        f"{existing['current_unit']} of {existing['product_name']}. "
+                        f"Current stock: {existing['current_quantity']} "
+                        f"{existing['current_unit']}"
+                    ),
+                )
+
         # Re-read under the write lock: the earlier resolver result may be stale.
         cursor = await conn.execute(
             "SELECT * FROM products WHERE product_id = ?",
@@ -153,10 +206,19 @@ async def record_sale(product_name: str, quantity: float, unit: str) -> SaleResu
         cursor = await conn.execute(
             """
             INSERT INTO transactions
-                (product_id, transaction_type, quantity, unit_price, total_amount, timestamp)
-            VALUES (?, 'SALE', ?, ?, ?, ?)
+                (product_id, transaction_type, quantity, unit_price, total_amount, timestamp,
+                 request_id, request_fingerprint)
+            VALUES (?, 'SALE', ?, ?, ?, ?, ?, ?)
             """,
-            (product.product_id, quantity, unit_price, total_amount, timestamp),
+            (
+                product.product_id,
+                quantity,
+                unit_price,
+                total_amount,
+                timestamp,
+                request_id,
+                fingerprint if request_id else None,
+            ),
         )
         transaction_id = cursor.lastrowid
 
