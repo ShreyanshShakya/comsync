@@ -241,7 +241,7 @@ class TestASRInterpretation:
         assert result.product_name == "Rice"
         assert result.quantity == 10.0
         assert result.unit == "kg"
-        assert result.extraction_method == "llm"
+        assert result.extraction_method == "llm+rules"
 
 
 class TestExtractorIntegration:
