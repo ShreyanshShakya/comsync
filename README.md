@@ -230,18 +230,18 @@ comsync/
 ├── README.md
 ├── .gitignore
 └── shoppy/
-├── .env.example
-├── requirements.txt
-├── requirements-dev.txt
-├── docs/
-│   ├── API.md
-│   ├── ARCHITECTURE.md
-│   └── DEVELOPMENT.md
+    ├── .env.example
+    ├── requirements.txt
+    ├── requirements-dev.txt
+    ├── docs/
+    │   ├── API.md
+    │   ├── ARCHITECTURE.md
+    │   └── DEVELOPMENT.md
     └── backend/
-    ├── agent/       # Intent schemas, rule extraction, optional NVIDIA client
-    ├── api/         # FastAPI app, schemas, and route handlers
-    ├── database/    # SQLite schema, migrations, and demo seed data
-    ├── services/    # Inventory, transactions, analytics, reminders
-    ├── static/      # Browser UI, styles, and voice interaction
-    └── tests/       # Backend and API tests
+        ├── agent/       # Intent schemas, rule extraction, optional NVIDIA client
+        ├── api/         # FastAPI app, schemas, and route handlers
+        ├── database/    # SQLite schema, migrations, and demo seed data
+        ├── services/    # Inventory, transactions, analytics, reminders
+        ├── static/      # Browser UI, styles, and voice interaction
+        └── tests/       # Backend and API tests
 ```
