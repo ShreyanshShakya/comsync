@@ -88,15 +88,17 @@ source .venv/bin/activate
 
 ### 2. Install dependencies
 
+Install the runtime dependencies from the manifest:
+
 ```bash
 python -m pip install --upgrade pip
-python -m pip install fastapi "uvicorn[standard]" aiosqlite pydantic pydantic-settings httpx
+python -m pip install -r requirements.txt
 ```
 
-For development and tests:
+For development and tests, install the development manifest instead. It includes the runtime dependencies:
 
 ```bash
-python -m pip install pytest pytest-asyncio ruff
+python -m pip install -r requirements-dev.txt
 ```
 
 ### 3. Configure environment variables
