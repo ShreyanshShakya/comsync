@@ -175,6 +175,8 @@ For voice input, allow microphone access when prompted. Select the appropriate r
 
 ## API overview
 
+For endpoint details, request/response schemas, examples, query parameters, idempotency behavior, and error codes, see the [API reference](docs/API.md).
+
 The FastAPI application exposes these endpoints:
 
 | Method | Endpoint | Purpose |
