@@ -156,8 +156,9 @@
       }
     };
     recognition.onend = () => {
+      const wasListening = isListening;
       isListening = false;
-      if (!isBusy && !recognitionResultReceived) setState("idle");
+      if (!isBusy && !recognitionResultReceived && wasListening) setState("idle");
     };
   } else {
     micButton.disabled = true;
