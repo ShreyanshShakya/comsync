@@ -12,81 +12,58 @@
 <body>
   <main class="app-shell">
     <header class="topbar">
-      <a class="brand" href="/" aria-label="Shoppy home">
-        <span class="brand-mark" aria-hidden="true">S</span>
-        <span>shoppy<span class="brand-period">.</span></span>
-      </a>
-      <div class="header-meta">
-        <span class="connection-dot" id="connection-dot"></span>
-        <span id="connection-label">Connecting to your shop…</span>
+      <a class="brand" href="/" aria-label="Shoppy home"><span class="brand-mark" aria-hidden="true">S</span><span>shoppy<span class="brand-period">.</span></span></a>
+      <div class="header-right">
+        <nav class="view-nav" aria-label="Main navigation">
+          <button class="nav-button active" type="button" data-view="assistant-view" aria-pressed="true">Assistant</button>
+          <button class="nav-button" type="button" data-view="dashboard-view" aria-pressed="false">Dashboard</button>
+        </nav>
+        <div class="header-meta"><span class="connection-dot" id="connection-dot"></span><span id="connection-label">Connecting…</span></div>
       </div>
     </header>
 
-    <section class="welcome">
-      <p class="eyebrow">YOUR EVERYDAY SHOP ASSISTANT</p>
-      <h1>Your shop.<br><span>Just say it.</span></h1>
-      <p class="welcome-copy">Manage sales, check stock and keep track of your day. Speak naturally in Hindi or English.</p>
-    </section>
-
-    <section class="conversation-card" aria-label="Conversation with Shoppy">
-      <div class="conversation-heading">
-        <div>
-          <p class="eyebrow">LIVE ASSISTANT</p>
-          <h2>Talk to Shoppy</h2>
+    <section id="assistant-view" class="app-view active-view">
+      <section class="welcome">
+        <p class="eyebrow">YOUR EVERYDAY SHOP ASSISTANT</p>
+        <h1>Your shop.<br><span>Just say it.</span></h1>
+        <p class="welcome-copy">Manage sales, check stock and keep track of your day. Speak naturally in Hindi or English.</p>
+      </section>
+      <section class="conversation-card" aria-label="Conversation with Shoppy">
+        <div class="conversation-heading">
+          <div><p class="eyebrow">LIVE ASSISTANT</p><h2>Talk to Shoppy</h2></div>
+          <label class="language-control" for="language-select"><span>Language</span><select id="language-select" aria-label="Speech language"><option value="hi-IN">हिन्दी</option><option value="en-IN">English (India)</option></select></label>
         </div>
-        <label class="language-control" for="language-select">
-          <span>Language</span>
-          <select id="language-select" aria-label="Speech language">
-            <option value="hi-IN">हिन्दी</option>
-            <option value="en-IN">English (India)</option>
-          </select>
-        </label>
-      </div>
-
-      <div class="conversation-log" id="conversation-log" role="log" aria-live="polite" aria-relevant="additions text">
-        <article class="message assistant-message">
-          <span class="message-avatar" aria-hidden="true">S</span>
-          <div class="message-content">
-            <span class="message-author">Shoppy <time>NOW</time></span>
-            <p>Namaste! I’m ready. Try saying “आज 2 किलो चावल बेचो” or “How much rice is left?”</p>
-          </div>
-        </article>
-      </div>
-
-      <div class="voice-panel">
-        <p class="voice-hint" id="voice-hint">Tap the microphone and speak naturally</p>
-        <button class="mic-button" id="mic-button" type="button" aria-label="Start listening" aria-pressed="false">
-          <span class="mic-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none"><rect x="9" y="2.5" width="6" height="12" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M9 21.5h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          </span>
-        </button>
-        <span class="mic-caption" id="mic-caption">TAP TO SPEAK</span>
-      </div>
-
-      <form class="composer" id="message-form">
-        <label class="sr-only" for="message-input">Type a message</label>
-        <input id="message-input" name="message" type="text" maxlength="500" autocomplete="off" placeholder="Or type a message…" required>
-        <button id="send-button" type="submit" aria-label="Send message">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-5 16-3.5-6.5L4 12Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m11.5 13.5 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-        </button>
-      </form>
-      <div class="card-footer">
-        <span id="support-note">Voice is browser-powered; typed Hinglish also works</span>
-        <label class="speak-toggle"><input id="speak-toggle" type="checkbox" checked> <span>Speak replies</span></label>
-      </div>
+        <div class="conversation-log" id="conversation-log" role="log" aria-live="polite" aria-relevant="additions text">
+          <article class="message assistant-message"><span class="message-avatar" aria-hidden="true">S</span><div class="message-content"><span class="message-author">Shoppy <time>NOW</time></span><p>Namaste! I’m ready. Try saying “आज 2 किलो चावल बेचो” or “How much rice is left?”</p></div></article>
+        </div>
+        <div class="voice-panel">
+          <p class="voice-hint" id="voice-hint">Tap the microphone and speak naturally</p>
+          <button class="mic-button" id="mic-button" type="button" aria-label="Start listening" aria-pressed="false"><span class="mic-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="9" y="2.5" width="6" height="12" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M9 21.5h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span></button>
+          <span class="mic-caption" id="mic-caption">TAP TO SPEAK</span>
+        </div>
+        <form class="composer" id="message-form"><label class="sr-only" for="message-input">Type a message</label><input id="message-input" name="message" type="text" maxlength="500" autocomplete="off" placeholder="Or type a message…" required><button id="send-button" type="submit" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-5 16-3.5-6.5L4 12Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m11.5 13.5 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></form>
+        <div class="card-footer"><span id="support-note">Voice is browser-powered; typed Hinglish also works</span><label class="speak-toggle"><input id="speak-toggle" type="checkbox" checked> <span>Speak replies</span></label></div>
+      </section>
+      <section class="suggestions" aria-label="Try asking"><p class="eyebrow">TRY ASKING</p><div class="suggestion-list"><button type="button" data-prompt="आज की बिक्री बताओ">आज की बिक्री</button><button type="button" data-prompt="How much rice is left?">Check rice stock</button><button type="button" data-prompt="Sell 2 kg rice">Sell 2 kg rice</button><button type="button" data-prompt="Show low stock products">Low stock items</button></div></section>
     </section>
 
-    <section class="suggestions" aria-label="Try asking">
-      <p class="eyebrow">TRY ASKING</p>
-      <div class="suggestion-list">
-        <button type="button" data-prompt="आज की बिक्री बताओ">आज की बिक्री</button>
-        <button type="button" data-prompt="How much rice is left?">Check rice stock</button>
-        <button type="button" data-prompt="Sell 2 kg rice">Sell 2 kg rice</button>
-        <button type="button" data-prompt="Show low stock products">Low stock items</button>
+    <section id="dashboard-view" class="app-view" hidden>
+      <section class="dashboard-heading"><div><p class="eyebrow">YOUR BUSINESS AT A GLANCE</p><h1>Shop <span>overview.</span></h1><p class="welcome-copy">A clear view of today's sales, inventory and what needs attention.</p></div><button id="refresh-dashboard" class="secondary-button" type="button">↻ Refresh data</button></section>
+      <p id="dashboard-status" class="dashboard-status" role="status">Loading your shop data…</p>
+      <section class="metric-grid" aria-label="Today's key metrics">
+        <article class="metric-card"><span class="metric-label">TODAY'S SALES</span><strong id="metric-sales">—</strong><small id="metric-date">Today</small></article>
+        <article class="metric-card"><span class="metric-label">TRANSACTIONS</span><strong id="metric-transactions">—</strong><small>Sales recorded today</small></article>
+        <article class="metric-card"><span class="metric-label">UNITS SOLD</span><strong id="metric-units">—</strong><small>Total quantity sold</small></article>
+        <article class="metric-card alert-metric"><span class="metric-label">LOW STOCK</span><strong id="metric-low-stock">—</strong><small>Products need attention</small></article>
+      </section>
+      <div class="dashboard-grid">
+        <section class="panel inventory-panel"><div class="panel-heading"><div><p class="eyebrow">STOCK LEVELS</p><h2>Inventory</h2></div><span class="panel-count" id="inventory-count">— items</span></div><div class="table-wrap"><table><thead><tr><th>Product</th><th>In stock</th><th>Price</th><th>Status</th></tr></thead><tbody id="inventory-body"><tr><td colspan="4" class="empty-state">Loading inventory…</td></tr></tbody></table></div></section>
+        <section class="panel low-stock-panel"><div class="panel-heading"><div><p class="eyebrow">RESTOCK ATTENTION</p><h2>Low stock</h2></div></div><div id="low-stock-list" class="compact-list"><p class="empty-state">Loading…</p></div></section>
+        <section class="panel transactions-panel"><div class="panel-heading"><div><p class="eyebrow">LATEST ACTIVITY</p><h2>Recent transactions</h2></div></div><div class="table-wrap"><table><thead><tr><th>Product</th><th>Type</th><th>Quantity</th><th>Amount</th></tr></thead><tbody id="transactions-body"><tr><td colspan="4" class="empty-state">Loading transactions…</td></tr></tbody></table></div></section>
+        <section class="panel reminders-panel"><div class="panel-heading"><div><p class="eyebrow">NEVER RUN OUT</p><h2>Purchase reminders</h2></div></div><form id="reminder-form" class="reminder-form"><label>Product<select id="reminder-product" required><option value="">Choose a product</option></select></label><label>Quantity to buy<input id="reminder-quantity" type="number" min="0.01" step="0.01" placeholder="e.g. 10" required></label><button class="primary-button" type="submit">Add reminder</button></form><p id="reminder-feedback" class="form-feedback" role="status"></p><div id="reminder-list" class="compact-list"><p class="empty-state">Loading reminders…</p></div></section>
       </div>
     </section>
-
-    <footer><span>SHOPY MADE SIMPLE.</span><span>Powered by Shoppy</span></footer>
+    <footer><span>SHOP MADE SIMPLE.</span><span>Powered by Shoppy</span></footer>
   </main>
 </body>
 </html>
