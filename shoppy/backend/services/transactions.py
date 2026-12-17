@@ -1,8 +1,8 @@
 """Transaction recording service."""
 
-from dataclasses import dataclass
 import hashlib
 import json
+from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -111,10 +111,7 @@ async def record_sale(
         if request_id:
             cursor = await conn.execute(
                 """
-                SELECT t.*, p.name AS product_name, p.quantity AS current_quantity,
-                       p.unit AS current_unit, p.low_stock_threshold,
-                       p.selling_price, p.hindi_name, p.category,
-                       p.created_at, p.updated_at
+                SELECT t.*, p.name AS product_name
                 FROM transactions t
                 JOIN products p ON p.product_id = t.product_id
                 WHERE t.request_id = ? AND t.transaction_type = 'SALE'
