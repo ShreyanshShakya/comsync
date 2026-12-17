@@ -16,6 +16,7 @@ from backend.services.inventory import (
 @dataclass
 class Transaction:
     """Transaction data class."""
+
     transaction_id: int
     product_id: int
     product_name: str
@@ -41,6 +42,7 @@ class Transaction:
 @dataclass
 class SaleResult:
     """Result of a sale operation."""
+
     success: bool
     transaction: Transaction | None = None
     product: Product | None = None
@@ -77,7 +79,9 @@ async def record_sale(product_name: str, quantity: float, unit: str) -> SaleResu
     if resolution.status != "FOUND" or resolution.product is None:
         if resolution.status == "AMBIGUOUS":
             candidates = ", ".join(c.name for c in resolution.candidates)
-            error = f"Ambiguous product '{product_name}'. Please choose one: {candidates}"
+            error = (
+                f"Ambiguous product '{product_name}'. Please choose one: {candidates}"
+            )
         else:
             error = f"Product '{product_name}' not found"
         return SaleResult(success=False, error=error)
@@ -94,7 +98,9 @@ async def record_sale(product_name: str, quantity: float, unit: str) -> SaleResu
         )
         product_row = await cursor.fetchone()
         if product_row is None:
-            return SaleResult(success=False, error=f"Product '{product_name}' not found")
+            return SaleResult(
+                success=False, error=f"Product '{product_name}' not found"
+            )
 
         product = _row_to_product(product_row)
         if product.unit.casefold() != unit.casefold():
@@ -211,7 +217,9 @@ async def get_transactions_by_product(product_id: int) -> list[Transaction]:
     return [_row_to_transaction(row, row["product_name"]) for row in rows]
 
 
-async def get_transactions_by_type(transaction_type: str, limit: int = 100) -> list[Transaction]:
+async def get_transactions_by_type(
+    transaction_type: str, limit: int = 100
+) -> list[Transaction]:
     """Get transactions by type (SALE or RESTOCK)."""
     db = get_database()
     rows = await db.fetchall(

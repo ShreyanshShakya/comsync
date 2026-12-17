@@ -14,23 +14,23 @@ router = APIRouter()
     "/transactions",
     response_model=TransactionResponse,
     summary="Get recent transactions",
-    description="Retrieve recent transaction history with optional limit"
+    description="Retrieve recent transaction history with optional limit",
 )
 async def get_transactions(
-    limit: int = Query(50, ge=1, le=500, description="Maximum number of transactions to return"),
+    limit: int = Query(
+        50, ge=1, le=500, description="Maximum number of transactions to return"
+    ),
 ):
     """
     Get recent transactions.
-    
+
     Supports optional limit parameter (default 50, max 500).
     Returns transactions ordered by timestamp descending.
     """
     transactions = await get_recent_transactions(limit=limit)
-    
+
     transaction_data = [t.to_dict() for t in transactions]
-    
+
     return TransactionResponse(
-        success=True,
-        data=transaction_data,
-        count=len(transaction_data)
+        success=True, data=transaction_data, count=len(transaction_data)
     )

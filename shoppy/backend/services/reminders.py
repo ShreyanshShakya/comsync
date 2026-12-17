@@ -12,6 +12,7 @@ from backend.services.inventory import find_product_by_name
 @dataclass
 class PurchaseReminder:
     """Purchase reminder data class."""
+
     reminder_id: int
     product_id: int
     product_name: str
@@ -33,6 +34,7 @@ class PurchaseReminder:
 @dataclass
 class ReminderResult:
     """Result of a reminder operation."""
+
     success: bool
     reminder: PurchaseReminder | None = None
     message: str = ""
@@ -51,7 +53,9 @@ def _row_to_reminder(row, product_name: str) -> PurchaseReminder:
     )
 
 
-async def create_purchase_reminder(product_name: str, quantity: float) -> ReminderResult:
+async def create_purchase_reminder(
+    product_name: str, quantity: float
+) -> ReminderResult:
     """
     Create a purchase reminder for a product.
 

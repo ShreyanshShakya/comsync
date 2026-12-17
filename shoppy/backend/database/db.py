@@ -26,7 +26,7 @@ class Database:
         self._pool = await aiosqlite.connect(
             self.db_path,
             timeout=30.0,
-            isolation_level=None  # Autocommit mode for explicit transactions
+            isolation_level=None,  # Autocommit mode for explicit transactions
         )
         # Enable row factory for named column access
         self._pool.row_factory = aiosqlite.Row
@@ -137,6 +137,7 @@ async def seed_demo_data_if_empty() -> None:
     count = await db.fetchone("SELECT COUNT(*) as cnt FROM products")
     if count and count["cnt"] == 0:
         from backend.database.seed import seed_demo_data
+
         await seed_demo_data()
 
 

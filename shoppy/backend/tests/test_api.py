@@ -3,8 +3,8 @@
 import httpx
 import pytest
 
-from backend.agent.schemas import ExtractedIntent, IntentType
 from backend.agent.llm import LLMExtractor
+from backend.agent.schemas import ExtractedIntent, IntentType
 from backend.api.app import create_app
 from backend.api.routers import chat as chat_router
 from backend.services.inventory import find_product_by_name
@@ -83,9 +83,7 @@ async def test_chat_ambiguous_or_unknown_intent_does_not_mutate_stock(
 
 @pytest.mark.asyncio
 async def test_inventory_and_low_stock_endpoints(api_app, seeded_db):
-    await seeded_db.execute(
-        "UPDATE products SET quantity = 1 WHERE name = 'Tea'"
-    )
+    await seeded_db.execute("UPDATE products SET quantity = 1 WHERE name = 'Tea'")
     transport = httpx.ASGITransport(app=api_app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         inventory = await client.get("/api/inventory")
@@ -152,6 +150,7 @@ async def test_request_validation_errors_are_structured(api_app, seeded_db):
     assert empty_chat.json()["error"]["code"] == "VALIDATION_ERROR"
     assert invalid_limit.status_code == 422
     assert unsupported_due_date.status_code == 422
+
 
 @pytest.mark.asyncio
 async def test_chat_insufficient_stock_does_not_mutate_inventory(

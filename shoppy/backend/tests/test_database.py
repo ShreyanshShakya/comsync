@@ -61,7 +61,18 @@ class TestDemoDataSeeding:
 
         # Check specific products
         names = {p.name for p in products}
-        expected = {"Aata", "Rice", "Sugar", "Milk", "Maggi", "Biscuit", "Oil", "Salt", "Tea", "Soap"}
+        expected = {
+            "Aata",
+            "Rice",
+            "Sugar",
+            "Milk",
+            "Maggi",
+            "Biscuit",
+            "Oil",
+            "Salt",
+            "Tea",
+            "Soap",
+        }
         assert names == expected
 
     @pytest.mark.asyncio
@@ -110,7 +121,9 @@ class TestProductConstraints:
         await temp_db.execute(
             "INSERT INTO products (name, quantity, unit) VALUES ('Test', -5, 'kg')"
         )
-        row = await temp_db.fetchone("SELECT quantity FROM products WHERE name = 'Test'")
+        row = await temp_db.fetchone(
+            "SELECT quantity FROM products WHERE name = 'Test'"
+        )
         assert row["quantity"] == -5  # DB allows, app prevents
 
 
@@ -135,7 +148,9 @@ class TestTransactionConstraints:
         await temp_db.execute(
             "INSERT INTO products (name, quantity, unit) VALUES ('Test', 100, 'kg')"
         )
-        product = await temp_db.fetchone("SELECT product_id FROM products WHERE name = 'Test'")
+        product = await temp_db.fetchone(
+            "SELECT product_id FROM products WHERE name = 'Test'"
+        )
 
         # Valid types
         await temp_db.execute(
@@ -172,7 +187,9 @@ class TestReminderConstraints:
         await temp_db.execute(
             "INSERT INTO products (name, quantity, unit) VALUES ('Test', 100, 'kg')"
         )
-        product = await temp_db.fetchone("SELECT product_id FROM products WHERE name = 'Test'")
+        product = await temp_db.fetchone(
+            "SELECT product_id FROM products WHERE name = 'Test'"
+        )
 
         # Valid statuses
         await temp_db.execute(
@@ -201,12 +218,17 @@ class TestReminderConstraints:
         await temp_db.execute(
             "INSERT INTO products (name, quantity, unit) VALUES ('Test', 100, 'kg')"
         )
-        product = await temp_db.fetchone("SELECT product_id FROM products WHERE name = 'Test'")
+        product = await temp_db.fetchone(
+            "SELECT product_id FROM products WHERE name = 'Test'"
+        )
 
         await temp_db.execute(
             "INSERT INTO purchase_reminders (product_id, requested_quantity) VALUES (?, 10)",
             (product["product_id"],),
         )
 
-        row = await temp_db.fetchone("SELECT status FROM purchase_reminders WHERE product_id = ?", (product["product_id"],))
+        row = await temp_db.fetchone(
+            "SELECT status FROM purchase_reminders WHERE product_id = ?",
+            (product["product_id"],),
+        )
         assert row["status"] == "PENDING"

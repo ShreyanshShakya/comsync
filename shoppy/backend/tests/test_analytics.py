@@ -58,7 +58,7 @@ class TestDailySummary:
     @pytest.mark.asyncio
     async def test_daily_summary_multiple_products(self, seeded_db):
         """Test daily summary with sales of multiple products."""
-        await record_sale("Rice", 5, "kg")   # 300
+        await record_sale("Rice", 5, "kg")  # 300
         await record_sale("Aata", 10, "kg")  # 400 (40/kg)
         await record_sale("Sugar", 2, "kg")  # 90 (45/kg)
 
