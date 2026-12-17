@@ -145,12 +145,8 @@ class TestLLMExtractor:
             assert call.args[0] == (
                 "https://integrate.api.nvidia.com/v1/chat/completions"
             )
-            assert call.kwargs["headers"]["Authorization"] == (
-                "Bearer nvidia-test-key"
-            )
-            assert call.kwargs["json"]["model"] == (
-                "nvidia/nemotron-3-ultra-550b-a55b"
-            )
+            assert call.kwargs["headers"]["Authorization"] == ("Bearer nvidia-test-key")
+            assert call.kwargs["json"]["model"] == ("nvidia/nemotron-3-ultra-550b-a55b")
             assert call.kwargs["json"]["stream"] is False
             assert call.kwargs["json"]["reasoning_effort"] == "none"
             assert result is not None
@@ -158,9 +154,7 @@ class TestLLMExtractor:
             assert result.extraction_method == "llm"
 
     def test_parse_json_content_accepts_fenced_json(self):
-        parsed = LLMExtractor._parse_json_content(
-            '```json\n{"intent":"UNKNOWN"}\n```'
-        )
+        parsed = LLMExtractor._parse_json_content('```json\n{"intent":"UNKNOWN"}\n```')
         assert parsed == {"intent": "UNKNOWN"}
 
     @pytest.mark.asyncio

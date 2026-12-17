@@ -66,7 +66,9 @@ class LLMExtractor:
                 try:
                     data = resp.json()
                 except (json.JSONDecodeError, ValueError) as exc:
-                    logger.warning("Invalid JSON response envelope from NVIDIA NIM: %s", exc)
+                    logger.warning(
+                        "Invalid JSON response envelope from NVIDIA NIM: %s", exc
+                    )
                     return None
 
                 if not isinstance(data, dict):
@@ -84,7 +86,9 @@ class LLMExtractor:
 
                 message = choices[0].get("message")
                 if not isinstance(message, dict):
-                    logger.warning("NVIDIA NIM response did not contain a valid message")
+                    logger.warning(
+                        "NVIDIA NIM response did not contain a valid message"
+                    )
                     return None
 
                 content = message.get("content")
@@ -94,7 +98,9 @@ class LLMExtractor:
 
                 parsed = self._parse_json_content(content)
                 if parsed is None:
-                    logger.warning("NVIDIA NIM returned content that was not valid JSON")
+                    logger.warning(
+                        "NVIDIA NIM returned content that was not valid JSON"
+                    )
                     return None
 
                 try:
