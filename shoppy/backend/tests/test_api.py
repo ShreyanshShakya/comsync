@@ -178,3 +178,18 @@ async def test_chat_insufficient_stock_does_not_mutate_inventory(
     assert response.json()["success"] is False
     assert "insufficient stock" in response.json()["message"].lower()
     assert after.quantity == before.quantity
+
+
+@pytest.mark.asyncio
+async def test_voice_interface_is_served_from_root(api_app, seeded_db):
+    transport = httpx.ASGITransport(app=api_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        page = await client.get("/")
+        script = await client.get("/static/app.js")
+        stylesheet = await client.get("/static/styles.css")
+
+    assert page.status_code == 200
+    assert "Talk to Shoppy" in page.text
+    assert script.status_code == 200
+    assert "SpeechRecognition" in script.text
+    assert stylesheet.status_code == 200
