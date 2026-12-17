@@ -202,7 +202,7 @@ Response shape:
       "transaction_id": 12,
       "product_id": 1,
       "product_name": "Rice",
-      "type": "SALE",
+      "transaction_type": "SALE",
       "quantity": 5.0,
       "unit": "kg",
       "unit_price": 60.0,
@@ -214,7 +214,7 @@ Response shape:
 }
 ```
 
-The transaction object illustrates the fields returned by the transaction service; timestamps and values depend on stored data.
+Each transaction object contains `transaction_id`, `product_id`, `product_name`, `transaction_type` (`SALE` or `RESTOCK`), `quantity`, `unit_price`, `total_amount`, and `timestamp`.
 
 ## Daily analytics
 
@@ -240,12 +240,12 @@ Response envelope:
     "total_sales_amount": 300.0,
     "total_transactions": 1,
     "total_quantity_sold": 5.0,
-    "products": []
+    "product_breakdown": []
   }
 }
 ```
 
-The contents of `data` are serialized from the daily summary service. The example illustrates the summary fields; product breakdown contents depend on the day's transactions.
+The `data` object is serialized from the daily summary service. Each `product_breakdown` item contains `product_id`, `product_name`, `category`, `quantity_sold`, `unit`, `revenue`, and `transaction_count`.
 
 ## Purchase reminders
 
