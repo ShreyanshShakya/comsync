@@ -99,8 +99,24 @@ class Database:
         schema_path = Path(__file__).parent / "schema.sql"
         schema_sql = schema_path.read_text(encoding="utf-8")
 
-        # Use executescript to handle multiple statements including triggers
+        # Use executescript to handle multiple statements including triggers.
         await self._pool.executescript(schema_sql)
+
+        # Migrate existing databases without affecting previously recorded sales.
+        async with self._pool.execute("PRAGMA table_info(transactions)") as cursor:
+            columns = {row["name"] for row in await cursor.fetchall()}
+        if "request_id" not in columns:
+            await self._pool.execute("ALTER TABLE transactions ADD COLUMN request_id TEXT")
+        if "request_fingerprint" not in columns:
+            await self._pool.execute(
+                "ALTER TABLE transactions ADD COLUMN request_fingerprint TEXT"
+            )
+        await self._pool.execute(
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_request_id
+            ON transactions(request_id) WHERE request_id IS NOT NULL
+            """
+        )
 
 
 # Global database instance
