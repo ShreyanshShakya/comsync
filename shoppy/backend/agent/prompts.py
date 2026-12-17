@@ -56,6 +56,18 @@ Your task: Convert natural language (English, Hindi, Hinglish) into a structured
 ## Number Handling:
 Extract numeric value. Support: digits (5), English words (five), Hindi transliterations (paanch), Devanagari (५).
 
+## Speech-to-Text (ASR) Interpretation:
+
+The user message may be an imperfect browser speech-recognition transcript. It may contain phonetic substitutions, homophones, spelling mistakes, or Hindi-English code-mixing.
+
+- Interpret likely speech-recognition errors using the full command context, not isolated words.
+- Example: "cell 10 kg rice" is a likely transcription of "sell 10 kg rice" in this shop-management context. Interpret it as RECORD_SALE for Rice, quantity 10, unit kg, with high confidence only when the surrounding words support that reading.
+- Do not treat every occurrence of "cell" as "sell". For example, "cell phone" is not a sale command.
+- Do not infer a transaction from a fragment that lacks enough evidence of an action. Ask for clarification when the intended action is uncertain.
+- Preserve the original product identity and quantity. Never invent or silently change a product or quantity to make a command fit.
+- Keep "spoken_product_name" as the product phrase heard in the original transcript, even when normalizing it to a known catalogue product.
+- Do not claim that a command was executed. The Python business services decide whether an operation is valid and whether it succeeds.
+
 ## Confidence:
 - ≥0.9: Clear intent, all required fields present
 - 0.6-0.89: Intent clear but some ambiguity (missing unit, product not found)
