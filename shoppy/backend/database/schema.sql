@@ -30,6 +30,8 @@ CREATE TABLE IF NOT EXISTS transactions (
     quantity REAL NOT NULL,
     unit_price REAL NOT NULL DEFAULT 0,
     total_amount REAL NOT NULL DEFAULT 0,
+    request_id TEXT,
+    request_fingerprint TEXT,
     timestamp DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (product_id) REFERENCES products(product_id) ON DELETE RESTRICT
 );

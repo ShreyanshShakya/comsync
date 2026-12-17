@@ -63,7 +63,7 @@ async def chat(
     # Step 4: Dispatch to appropriate business service
     try:
         if extracted.intent == IntentType.RECORD_SALE:
-            return await _handle_record_sale(extracted)
+            return await _handle_record_sale(extracted, request.request_id)
         elif extracted.intent == IntentType.ADD_STOCK:
             return await _handle_add_stock(extracted)
         elif extracted.intent == IntentType.CHECK_STOCK:
@@ -93,7 +93,9 @@ async def chat(
         raise
 
 
-async def _handle_record_sale(extracted: ExtractedIntent) -> ChatResponse:
+async def _handle_record_sale(
+    extracted: ExtractedIntent, request_id: str | None = None
+) -> ChatResponse:
     """Handle RECORD_SALE intent."""
     from backend.services.transactions import SaleResult
 
@@ -113,6 +115,7 @@ async def _handle_record_sale(extracted: ExtractedIntent) -> ChatResponse:
         product_name=extracted.product_name,
         quantity=extracted.quantity,
         unit=extracted.unit,
+        request_id=request_id,
     )
 
     if not result.success:

@@ -94,7 +94,7 @@
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message })
+        body: JSON.stringify({ message, request_id: crypto.randomUUID() })
       });
       const payload = await response.json().catch(() => {
         throw new Error("The server returned an unreadable response.");
