@@ -39,8 +39,6 @@ CREATE TABLE IF NOT EXISTS transactions (
 CREATE INDEX IF NOT EXISTS idx_transactions_product ON transactions(product_id);
 CREATE INDEX IF NOT EXISTS idx_transactions_type ON transactions(transaction_type);
 CREATE INDEX IF NOT EXISTS idx_transactions_timestamp ON transactions(timestamp);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_request_id
-    ON transactions(request_id) WHERE request_id IS NOT NULL;
 
 -- Purchase Reminders table
 CREATE TABLE IF NOT EXISTS purchase_reminders (
