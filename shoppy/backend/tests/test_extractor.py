@@ -112,6 +112,58 @@ class TestLLMExtractor:
         assert result is None
 
     @pytest.mark.asyncio
+    async def test_nvidia_request_contract(self):
+        """Send extraction requests to the native NVIDIA NIM endpoint."""
+        with patch("backend.agent.llm.httpx.AsyncClient") as mock_client:
+            mock_response = MagicMock()
+            mock_response.status_code = 200
+            mock_response.json.return_value = {
+                "choices": [
+                    {
+                        "message": {
+                            "content": (
+                                '{"intent":"RECORD_SALE","product_name":"Rice",'
+                                '"quantity":5,"unit":"kg","confidence":0.95,'
+                                '"missing_fields":[]}'
+                            )
+                        }
+                    }
+                ]
+            }
+            mock_client.return_value.__aenter__.return_value.post.return_value = (
+                mock_response
+            )
+
+            llm = LLMExtractor()
+            llm.api_key = "nvidia-test-key"
+            llm.model = "nvidia/nemotron-3-ultra-550b-a55b"
+            llm.base_url = "https://integrate.api.nvidia.com/v1"
+
+            result = await llm.extract("sell 5 kg rice")
+
+            call = mock_client.return_value.__aenter__.return_value.post.call_args
+            assert call.args[0] == (
+                "https://integrate.api.nvidia.com/v1/chat/completions"
+            )
+            assert call.kwargs["headers"]["Authorization"] == (
+                "Bearer nvidia-test-key"
+            )
+            assert call.kwargs["json"]["model"] == (
+                "nvidia/nemotron-3-ultra-550b-a55b"
+            )
+            assert call.kwargs["json"]["stream"] is False
+            assert call.kwargs["json"]["reasoning_effort"] == "none"
+            assert result is not None
+            assert result.intent == IntentType.RECORD_SALE
+            assert result.extraction_method == "llm"
+
+    def test_parse_json_content_accepts_fenced_json(self):
+        parsed = LLMExtractor._parse_json_content(
+            '```json\n{"intent":"UNKNOWN"}\n```'
+        )
+        assert parsed == {"intent": "UNKNOWN"}
+
+    @pytest.mark.asyncio
     async def test_timeout_fallback(self):
         """Test fallback on timeout."""
         with patch("backend.agent.llm.httpx.AsyncClient") as mock_client:
