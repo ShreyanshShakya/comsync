@@ -243,3 +243,68 @@ async def test_llm_interpreted_asr_sale_uses_real_transaction_service(
     assert body["intent"] == "RECORD_SALE"
     assert body["data"]["remaining_quantity"] == before.quantity - 10
     assert after.quantity == before.quantity - 10
+
+
+@pytest.mark.asyncio
+async def test_repeated_chat_request_id_records_sale_once(
+    api_app, seeded_db, monkeypatch
+):
+    async def fake_extract_intent(_message):
+        return ExtractedIntent(
+            intent=IntentType.RECORD_SALE,
+            product_name="Tea",
+            quantity=1,
+            unit="kg",
+            confidence=1.0,
+            extraction_method="rules",
+        )
+
+    monkeypatch.setattr(chat_router, "extract_intent", fake_extract_intent)
+    before = await find_product_by_name("Tea")
+    request = {"message": "sell 1 kg tea", "request_id": "sale-request-001"}
+
+    transport = httpx.ASGITransport(app=api_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        first = await client.post("/api/chat", json=request)
+        second = await client.post("/api/chat", json=request)
+
+    after = await find_product_by_name("Tea")
+    assert first.status_code == second.status_code == 200
+    assert first.json()["success"] is True
+    assert second.json()["success"] is True
+    assert first.json()["data"]["transaction_id"] == second.json()["data"]["transaction_id"]
+    assert after.quantity == before.quantity - 1
+
+
+@pytest.mark.asyncio
+async def test_chat_request_id_cannot_be_reused_for_different_sale(
+    api_app, seeded_db, monkeypatch
+):
+    async def fake_extract_intent(_message):
+        return ExtractedIntent(
+            intent=IntentType.RECORD_SALE,
+            product_name="Tea",
+            quantity=2,
+            unit="kg",
+            confidence=1.0,
+            extraction_method="rules",
+        )
+
+    monkeypatch.setattr(chat_router, "extract_intent", fake_extract_intent)
+    before = await find_product_by_name("Tea")
+    transport = httpx.ASGITransport(app=api_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        first = await client.post(
+            "/api/chat",
+            json={"message": "sell 2 kg tea", "request_id": "sale-request-002"},
+        )
+        second = await client.post(
+            "/api/chat",
+            json={"message": "sell 2 kg tea", "request_id": "sale-request-002"},
+        )
+
+    after = await find_product_by_name("Tea")
+    assert first.json()["success"] is True
+    assert second.json()["success"] is False
+    assert "different sale" in second.json()["message"].lower()
+    assert after.quantity == before.quantity - 2
