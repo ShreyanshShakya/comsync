@@ -106,7 +106,9 @@ class Database:
         async with self._pool.execute("PRAGMA table_info(transactions)") as cursor:
             columns = {row["name"] for row in await cursor.fetchall()}
         if "request_id" not in columns:
-            await self._pool.execute("ALTER TABLE transactions ADD COLUMN request_id TEXT")
+            await self._pool.execute(
+                "ALTER TABLE transactions ADD COLUMN request_id TEXT"
+            )
         if "request_fingerprint" not in columns:
             await self._pool.execute(
                 "ALTER TABLE transactions ADD COLUMN request_fingerprint TEXT"
