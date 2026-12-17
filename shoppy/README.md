@@ -175,7 +175,7 @@ For voice input, allow microphone access when prompted. Select the appropriate r
 
 ## API overview
 
-For endpoint details, request/response schemas, examples, query parameters, idempotency behavior, and error codes, see the [API reference](docs/API.md). For component responsibilities, request flow, data model, transaction safety, and configuration, see the [architecture guide](docs/ARCHITECTURE.md).
+For endpoint details, request/response schemas, examples, query parameters, idempotency behavior, and error codes, see the [API reference](docs/API.md). For component responsibilities, request flow, data model, transaction safety, and configuration, see the [architecture guide](docs/ARCHITECTURE.md). Developers extending Shoppy should start with the [developer guide](docs/DEVELOPMENT.md), which documents how to add intents, services, endpoints, database changes, and tests safely.
 
 The FastAPI application exposes these endpoints:
 
