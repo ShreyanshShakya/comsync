@@ -4,6 +4,7 @@ import httpx
 import pytest
 
 from backend.agent.schemas import ExtractedIntent, IntentType
+from backend.agent.llm import LLMExtractor
 from backend.api.app import create_app
 from backend.api.routers import chat as chat_router
 from backend.services.inventory import find_product_by_name
@@ -193,3 +194,53 @@ async def test_voice_interface_is_served_from_root(api_app, seeded_db):
     assert script.status_code == 200
     assert "SpeechRecognition" in script.text
     assert stylesheet.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_asr_like_unknown_transcript_does_not_mutate_without_llm(
+    api_app, seeded_db, monkeypatch
+):
+    monkeypatch.setattr(LLMExtractor, "is_configured", lambda self: False)
+    before = await find_product_by_name("Rice")
+
+    transport = httpx.ASGITransport(app=api_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post("/api/chat", json={"message": "cell 10 kg rice"})
+
+    after = await find_product_by_name("Rice")
+    assert response.status_code == 200
+    assert response.json()["requires_clarification"] is True
+    assert after.quantity == before.quantity
+
+
+@pytest.mark.asyncio
+async def test_llm_interpreted_asr_sale_uses_real_transaction_service(
+    api_app, seeded_db, monkeypatch
+):
+    async def interpret_transcript(self, message):
+        assert message == "cell 10 kg rice"
+        return ExtractedIntent(
+            intent=IntentType.RECORD_SALE,
+            product_name="Rice",
+            quantity=10,
+            unit="kg",
+            confidence=0.96,
+            extraction_method="llm",
+            spoken_product_name="rice",
+        )
+
+    monkeypatch.setattr(LLMExtractor, "is_configured", lambda self: True)
+    monkeypatch.setattr(LLMExtractor, "extract", interpret_transcript)
+    before = await find_product_by_name("Rice")
+
+    transport = httpx.ASGITransport(app=api_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post("/api/chat", json={"message": "cell 10 kg rice"})
+
+    after = await find_product_by_name("Rice")
+    body = response.json()
+    assert response.status_code == 200
+    assert body["success"] is True
+    assert body["intent"] == "RECORD_SALE"
+    assert body["data"]["remaining_quantity"] == before.quantity - 10
+    assert after.quantity == before.quantity - 10
