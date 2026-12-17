@@ -20,14 +20,14 @@ router = APIRouter()
     "/chat",
     response_model=ChatResponse,
     summary="Process natural language message",
-    description="Main endpoint for processing user messages through the intent extraction and business service pipeline"
+    description="Main endpoint for processing user messages through the intent extraction and business service pipeline",
 )
 async def chat(
     request: ChatRequest,
 ):
     """
     Process a natural language message and execute the corresponding business operation.
-    
+
     Pipeline:
     1. Extract intent from message using LLM + rule-based extractor
     2. Validate extraction result
@@ -37,7 +37,7 @@ async def chat(
     """
     # Step 1: Extract intent
     extracted = await extract_intent(request.message)
-    
+
     # Step 2: Check if clarification is needed
     if extracted.clarification or extracted.missing_fields:
         return ChatResponse(
@@ -46,9 +46,9 @@ async def chat(
             intent=extracted.intent.value,
             data=None,
             requires_clarification=True,
-            clarification=extracted.clarification
+            clarification=extracted.clarification,
         )
-    
+
     # Step 3: Check for UNKNOWN intent
     if extracted.intent == IntentType.UNKNOWN:
         return ChatResponse(
@@ -57,13 +57,13 @@ async def chat(
             intent=extracted.intent.value,
             data=None,
             requires_clarification=True,
-            clarification="Unknown command"
+            clarification="Unknown command",
         )
-    
+
     # Step 4: Dispatch to appropriate business service
     try:
         if extracted.intent == IntentType.RECORD_SALE:
-            return await _handle_record_sale(extracted)
+            return await _handle_record_sale(extracted, request.request_id)
         elif extracted.intent == IntentType.ADD_STOCK:
             return await _handle_add_stock(extracted)
         elif extracted.intent == IntentType.CHECK_STOCK:
@@ -81,21 +81,24 @@ async def chat(
                 intent=extracted.intent.value,
                 data=None,
                 requires_clarification=True,
-                clarification="Unsupported operation"
+                clarification="Unsupported operation",
             )
     except Exception:
         # Unexpected failures are handled by the centralized API exception handler.
         import logging
+
         logging.getLogger(__name__).exception(
             "Unexpected error processing intent %s", extracted.intent.value
         )
         raise
 
 
-async def _handle_record_sale(extracted: ExtractedIntent) -> ChatResponse:
+async def _handle_record_sale(
+    extracted: ExtractedIntent, request_id: str | None = None
+) -> ChatResponse:
     """Handle RECORD_SALE intent."""
     from backend.services.transactions import SaleResult
-    
+
     # Validate required fields
     if not extracted.product_name or extracted.quantity is None or not extracted.unit:
         return ChatResponse(
@@ -104,16 +107,17 @@ async def _handle_record_sale(extracted: ExtractedIntent) -> ChatResponse:
             intent=IntentType.RECORD_SALE.value,
             data=None,
             requires_clarification=True,
-            clarification="Product, quantity, and unit are required for sales"
+            clarification="Product, quantity, and unit are required for sales",
         )
-    
+
     # Execute sale through transaction service
     result: SaleResult = await record_sale(
         product_name=extracted.product_name,
         quantity=extracted.quantity,
-        unit=extracted.unit
+        unit=extracted.unit,
+        request_id=request_id,
     )
-    
+
     if not result.success:
         return ChatResponse(
             success=False,
@@ -122,12 +126,12 @@ async def _handle_record_sale(extracted: ExtractedIntent) -> ChatResponse:
             data=ChatResponseData(
                 product=extracted.product_name,
                 quantity=extracted.quantity,
-                unit=extracted.unit
+                unit=extracted.unit,
             ),
             requires_clarification=False,
-            clarification=result.error
+            clarification=result.error,
         )
-    
+
     return ChatResponse(
         success=True,
         message=result.message,
@@ -136,19 +140,23 @@ async def _handle_record_sale(extracted: ExtractedIntent) -> ChatResponse:
             product=extracted.product_name,
             quantity=extracted.quantity,
             unit=extracted.unit,
-            transaction_id=result.transaction.transaction_id if result.transaction else None,
-            total_amount=result.transaction.total_amount if result.transaction else None,
-            remaining_quantity=result.product.quantity if result.product else None
+            transaction_id=result.transaction.transaction_id
+            if result.transaction
+            else None,
+            total_amount=result.transaction.total_amount
+            if result.transaction
+            else None,
+            remaining_quantity=result.product.quantity if result.product else None,
         ),
         requires_clarification=False,
-        clarification=None
+        clarification=None,
     )
 
 
 async def _handle_add_stock(extracted: ExtractedIntent) -> ChatResponse:
     """Handle ADD_STOCK intent."""
     from backend.services.inventory import InventoryResult
-    
+
     # Validate required fields
     if not extracted.product_name or extracted.quantity is None or not extracted.unit:
         return ChatResponse(
@@ -157,16 +165,16 @@ async def _handle_add_stock(extracted: ExtractedIntent) -> ChatResponse:
             intent=IntentType.ADD_STOCK.value,
             data=None,
             requires_clarification=True,
-            clarification="Product, quantity, and unit are required for restocking"
+            clarification="Product, quantity, and unit are required for restocking",
         )
-    
+
     # Execute restock through inventory service
     result: InventoryResult = await add_inventory(
         product_name=extracted.product_name,
         quantity=extracted.quantity,
-        unit=extracted.unit
+        unit=extracted.unit,
     )
-    
+
     if not result.success:
         return ChatResponse(
             success=False,
@@ -175,12 +183,12 @@ async def _handle_add_stock(extracted: ExtractedIntent) -> ChatResponse:
             data=ChatResponseData(
                 product=extracted.product_name,
                 quantity=extracted.quantity,
-                unit=extracted.unit
+                unit=extracted.unit,
             ),
             requires_clarification=False,
-            clarification=result.error
+            clarification=result.error,
         )
-    
+
     return ChatResponse(
         success=True,
         message=result.message,
@@ -189,17 +197,17 @@ async def _handle_add_stock(extracted: ExtractedIntent) -> ChatResponse:
             product=extracted.product_name,
             quantity=extracted.quantity,
             unit=extracted.unit,
-            remaining_quantity=result.product.quantity if result.product else None
+            remaining_quantity=result.product.quantity if result.product else None,
         ),
         requires_clarification=False,
-        clarification=None
+        clarification=None,
     )
 
 
 async def _handle_check_stock(extracted: ExtractedIntent) -> ChatResponse:
     """Handle CHECK_STOCK intent."""
     from backend.services.inventory import InventoryResult
-    
+
     if not extracted.product_name:
         return ChatResponse(
             success=False,
@@ -207,11 +215,11 @@ async def _handle_check_stock(extracted: ExtractedIntent) -> ChatResponse:
             intent=IntentType.CHECK_STOCK.value,
             data=None,
             requires_clarification=True,
-            clarification="Please specify which product to check"
+            clarification="Please specify which product to check",
         )
-    
+
     result: InventoryResult = await check_inventory(extracted.product_name)
-    
+
     if not result.success:
         return ChatResponse(
             success=False,
@@ -219,9 +227,9 @@ async def _handle_check_stock(extracted: ExtractedIntent) -> ChatResponse:
             intent=IntentType.CHECK_STOCK.value,
             data=ChatResponseData(product=extracted.product_name),
             requires_clarification=False,
-            clarification=result.error
+            clarification=result.error,
         )
-    
+
     return ChatResponse(
         success=True,
         message=result.message,
@@ -229,19 +237,19 @@ async def _handle_check_stock(extracted: ExtractedIntent) -> ChatResponse:
         data=ChatResponseData(
             product=extracted.product_name,
             quantity=result.product.quantity if result.product else None,
-            unit=result.product.unit if result.product else None
+            unit=result.product.unit if result.product else None,
         ),
         requires_clarification=False,
-        clarification=None
+        clarification=None,
     )
 
 
 async def _handle_low_stock() -> ChatResponse:
     """Handle LOW_STOCK intent."""
     from backend.services.inventory import Product, get_low_stock_products
-    
+
     products: list[Product] = await get_low_stock_products()
-    
+
     if not products:
         return ChatResponse(
             success=True,
@@ -249,14 +257,14 @@ async def _handle_low_stock() -> ChatResponse:
             intent=IntentType.LOW_STOCK.value,
             data=ChatResponseData(products=[]),
             requires_clarification=False,
-            clarification=None
+            clarification=None,
         )
-    
+
     product_list = [
         f"{p.name}: {p.quantity} {p.unit} (threshold: {p.low_stock_threshold} {p.unit})"
         for p in products
     ]
-    
+
     return ChatResponse(
         success=True,
         message=f"Low stock products: {'; '.join(product_list)}",
@@ -267,22 +275,22 @@ async def _handle_low_stock() -> ChatResponse:
                     "name": p.name,
                     "quantity": p.quantity,
                     "unit": p.unit,
-                    "threshold": p.low_stock_threshold
+                    "threshold": p.low_stock_threshold,
                 }
                 for p in products
             ]
         ),
         requires_clarification=False,
-        clarification=None
+        clarification=None,
     )
 
 
 async def _handle_daily_summary() -> ChatResponse:
     """Handle DAILY_SUMMARY intent."""
     from backend.services.analytics import DailySummary
-    
+
     summary: DailySummary = await get_daily_summary()
-    
+
     return ChatResponse(
         success=True,
         message=(
@@ -294,17 +302,17 @@ async def _handle_daily_summary() -> ChatResponse:
         data=ChatResponseData(
             total_sales=summary.total_sales_amount,
             total_transactions=summary.total_transactions,
-            date=summary.date
+            date=summary.date,
         ),
         requires_clarification=False,
-        clarification=None
+        clarification=None,
     )
 
 
 async def _handle_purchase_reminder(extracted: ExtractedIntent) -> ChatResponse:
     """Handle PURCHASE_REMINDER intent."""
     from backend.services.reminders import ReminderResult
-    
+
     # Validate required fields
     if not extracted.product_name or extracted.quantity is None:
         return ChatResponse(
@@ -313,27 +321,25 @@ async def _handle_purchase_reminder(extracted: ExtractedIntent) -> ChatResponse:
             intent=IntentType.PURCHASE_REMINDER.value,
             data=None,
             requires_clarification=True,
-            clarification="Product name and quantity are required for reminder"
+            clarification="Product name and quantity are required for reminder",
         )
-    
+
     result: ReminderResult = await create_purchase_reminder(
-        product_name=extracted.product_name,
-        quantity=extracted.quantity
+        product_name=extracted.product_name, quantity=extracted.quantity
     )
-    
+
     if not result.success:
         return ChatResponse(
             success=False,
             message=result.error or "Failed to create reminder",
             intent=IntentType.PURCHASE_REMINDER.value,
             data=ChatResponseData(
-                product=extracted.product_name,
-                quantity=extracted.quantity
+                product=extracted.product_name, quantity=extracted.quantity
             ),
             requires_clarification=False,
-            clarification=result.error
+            clarification=result.error,
         )
-    
+
     return ChatResponse(
         success=True,
         message=result.message,
@@ -342,8 +348,8 @@ async def _handle_purchase_reminder(extracted: ExtractedIntent) -> ChatResponse:
             product=extracted.product_name,
             quantity=extracted.quantity,
             reminder_id=result.reminder.reminder_id if result.reminder else None,
-            reminder_status=result.reminder.status if result.reminder else None
+            reminder_status=result.reminder.status if result.reminder else None,
         ),
         requires_clarification=False,
-        clarification=None
+        clarification=None,
     )

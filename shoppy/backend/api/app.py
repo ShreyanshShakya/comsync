@@ -3,9 +3,11 @@
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from backend.api.errors import register_error_handlers
 from backend.config import settings
@@ -61,6 +63,12 @@ def create_app() -> FastAPI:
     app.include_router(transactions.router, prefix="/api", tags=["transactions"])
     app.include_router(analytics.router, prefix="/api", tags=["analytics"])
     app.include_router(reminders.router, prefix="/api", tags=["reminders"])
+
+    # Serve assets explicitly, then use the root mount for the HTML application.
+    # Mount the root last so it cannot shadow API or /static routes.
+    static_dir = Path(__file__).resolve().parent.parent / "static"
+    app.mount("/static", StaticFiles(directory=static_dir), name="static")
+    app.mount("/", StaticFiles(directory=static_dir, html=True), name="frontend")
     return app
 
 

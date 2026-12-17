@@ -9,14 +9,33 @@ from backend.agent.schemas import REQUIRED_FIELDS, ExtractedIntent, IntentType
 # Unit normalization mapping - ordered by specificity (longer first)
 UNIT_ALIASES = {
     # Weight - longer forms first
-    "kilograms": "kg", "kilogram": "kg", "kilos": "kg", "kilo": "kg", "kg": "kg",
-    "grams": "g", "gram": "g", "g": "g",
+    "kilograms": "kg",
+    "kilogram": "kg",
+    "kilos": "kg",
+    "kilo": "kg",
+    "kg": "kg",
+    "grams": "g",
+    "gram": "g",
+    "g": "g",
     # Volume
-    "litres": "litre", "liters": "litre", "litre": "litre", "liter": "litre", "l": "litre",
-    "millilitres": "ml", "milliliters": "ml", "millilitre": "ml", "milliliter": "ml", "ml": "ml",
+    "litres": "litre",
+    "liters": "litre",
+    "litre": "litre",
+    "liter": "litre",
+    "l": "litre",
+    "millilitres": "ml",
+    "milliliters": "ml",
+    "millilitre": "ml",
+    "milliliter": "ml",
+    "ml": "ml",
     # Count
-    "packets": "packet", "packet": "packet", "packs": "packet", "pack": "packet",
-    "pieces": "piece", "piece": "piece", "pcs": "piece",
+    "packets": "packet",
+    "packet": "packet",
+    "packs": "packet",
+    "pack": "packet",
+    "pieces": "piece",
+    "piece": "piece",
+    "pcs": "piece",
 }
 
 # Build pattern with longer units first
@@ -34,66 +53,185 @@ class PatternMatch:
 # DAILY_SUMMARY moved before RECORD_SALE to avoid generic word overlap
 INTENT_PATTERNS = [
     # LOW_STOCK - must come before ADD_STOCK to avoid "stock" matching
-    (IntentType.LOW_STOCK, [
-        r"\b(low stock|kam stock|kam stock hai|threshold|reorder|restock needed|kam pad raha)\b",
-    ], 0.95),
-    
+    (
+        IntentType.LOW_STOCK,
+        [
+            r"\b(low stock|kam stock|kam stock hai|threshold|reorder|restock needed|kam pad raha)\b",
+        ],
+        0.95,
+    ),
     # DAILY_SUMMARY - must come before RECORD_SALE to avoid "sales"/"becha"/"bechi" matching
-    (IntentType.DAILY_SUMMARY, [
-        r"\b(daily|summary|report|total|kamai|kamai hui|sale report)\b",
-        r"\b(aaj ki sale|aaj kitna|today sale|today sales|today's sale|today's sales|daily summary|today's report)\b",
-    ], 0.95),
-    
+    (
+        IntentType.DAILY_SUMMARY,
+        [
+            r"\b(daily|summary|report|total|kamai|kamai hui|sale report)\b",
+            r"\b(aaj ki sale|aaj kitna|today sale|today sales|today's sale|today's sales|daily summary|today's report)\b",
+        ],
+        0.95,
+    ),
     # PURCHASE_REMINDER
-    (IntentType.PURCHASE_REMINDER, [
-        r"\b(remind|reminder|mangwana|mangwani|mangwana hai|mangwani hai|order|purchase|khareed|khareedna)\b",
-        r"\b(reminder set|set reminder)\b",
-    ], 0.95),
-    
+    (
+        IntentType.PURCHASE_REMINDER,
+        [
+            r"\b(remind|reminder|mangwana|mangwani|mangwana hai|mangwani hai|order|purchase|khareed|khareedna)\b",
+            r"\b(reminder set|set reminder)\b",
+        ],
+        0.95,
+    ),
     # RECORD_SALE
-    (IntentType.RECORD_SALE, [
-        # "sell 5 kg rice", "5 kg rice sell karo"
-        r"\b(sell|sold|bech|becho|bechna|bech diye|bech diya|bech di|bike|bika|bikna)\b",
-        # "5 kg rice bech do"
-        r"\b(bech do|bechna hai|bechna chahiye)\b",
-    ], 0.95),
-    
+    (
+        IntentType.RECORD_SALE,
+        [
+            # "sell 5 kg rice", "5 kg rice sell karo"
+            r"\b(sell|sold|bech|becho|bechna|bech diye|bech diya|bech di|bike|bika|bikna)\b",
+            # "5 kg rice bech do"
+            r"\b(bech do|bechna hai|bechna chahiye)\b",
+        ],
+        0.95,
+    ),
     # ADD_STOCK
-    (IntentType.ADD_STOCK, [
-        r"\b(add|add karo|add karna|stock|aaya|aayi|aaye|laaya|laayi|laaye|mangwaya|mangwai|mangwaye)\b",
-        r"\b(stock add|inventory add|restock)\b",
-    ], 0.95),
-    
+    (
+        IntentType.ADD_STOCK,
+        [
+            r"\b(add|add karo|add karna|stock|aaya|aayi|aaye|laaya|laayi|laaye|mangwaya|mangwai|mangwaye)\b",
+            r"\b(stock add|inventory add|restock)\b",
+        ],
+        0.95,
+    ),
     # CHECK_STOCK - must come after LOW_STOCK to avoid "kam" matching LOW_STOCK
-    (IntentType.CHECK_STOCK, [
-        r"\b(kitna|kitni|how much|check|stock|balance|bacha|bacha hai|bachi hai|bachi|baaki|baaki hai)\b",
-        r"\b(stock check|inventory check)\b",
-        r"\b(kam hai|kam hai kya)\b",  # "cheeni kam hai kya"
-    ], 0.90),
+    (
+        IntentType.CHECK_STOCK,
+        [
+            r"\b(kitna|kitni|how much|check|stock|balance|bacha|bacha hai|bachi hai|bachi|baaki|baaki hai)\b",
+            r"\b(stock check|inventory check)\b",
+            r"\b(kam hai|kam hai kya)\b",  # "cheeni kam hai kya"
+        ],
+        0.90,
+    ),
 ]
 
 
 # Product stop words (words that are not product names)
 STOP_WORDS = {
-    "sell", "sold", "bech", "becho", "bechna", "bike", "bika", "bikna",
-    "add", "stock", "aaya", "aayi", "aaye", "laaya", "laayi", "laaye",
-    "kitna", "kitni", "how", "much", "check", "balance", "bacha", "bachi", "baaki",
-    "low", "threshold", "reorder", "restock", "daily", "aaj", "today",
-    "summary", "report", "sales", "total", "kamai", "remind", "reminder",
-    "mangwana", "mangwani", "order", "purchase", "khareed", "karo", "karna",
-    "hai", "hain", "ho", "kya", "diye", "diya", "di", "chahiye",
+    "sell",
+    "sold",
+    "bech",
+    "becho",
+    "bechna",
+    "bike",
+    "bika",
+    "bikna",
+    "add",
+    "stock",
+    "aaya",
+    "aayi",
+    "aaye",
+    "laaya",
+    "laayi",
+    "laaye",
+    "kitna",
+    "kitni",
+    "how",
+    "much",
+    "check",
+    "balance",
+    "bacha",
+    "bachi",
+    "baaki",
+    "low",
+    "threshold",
+    "reorder",
+    "restock",
+    "daily",
+    "aaj",
+    "today",
+    "summary",
+    "report",
+    "sales",
+    "total",
+    "kamai",
+    "remind",
+    "reminder",
+    "mangwana",
+    "mangwani",
+    "order",
+    "purchase",
+    "khareed",
+    "karo",
+    "karna",
+    "hai",
+    "hain",
+    "ho",
+    "kya",
+    "diye",
+    "diya",
+    "di",
+    "chahiye",
     "do",  # "do" as verb in "bech do" - NOT a number here
     "is",  # "is" in "how much rice is left"
     "left",  # "left" in "how much rice is left"
     "kam",  # "kam" in "cheeni kam hai kya"
     "kal",  # "kal" in "kal 10 kilo aata mangwana hai"
-    "kg", "kilo", "kilogram", "kilograms", "g", "gram", "grams",
-    "l", "litre", "liter", "litres", "liters", "ml", "millilitre", "milliliter",
-    "packet", "packets", "pack", "packs", "piece", "pieces", "pcs",
-    "the", "a", "an", "of", "for", "to", "in", "on", "at", "with", "and", "or",
-    "some", "any", "all", "my", "our", "your", "his", "her", "their",
-    "mujhe", "mujko", "mujhko", "mere", "hamare", "tumhare", "uske", "unke",
-    "ke", "ka", "ki", "ko", "se", "mein", "par", "aur", "ya",
+    "kg",
+    "kilo",
+    "kilogram",
+    "kilograms",
+    "g",
+    "gram",
+    "grams",
+    "l",
+    "litre",
+    "liter",
+    "litres",
+    "liters",
+    "ml",
+    "millilitre",
+    "milliliter",
+    "packet",
+    "packets",
+    "pack",
+    "packs",
+    "piece",
+    "pieces",
+    "pcs",
+    "the",
+    "a",
+    "an",
+    "of",
+    "for",
+    "to",
+    "in",
+    "on",
+    "at",
+    "with",
+    "and",
+    "or",
+    "some",
+    "any",
+    "all",
+    "my",
+    "our",
+    "your",
+    "his",
+    "her",
+    "their",
+    "mujhe",
+    "mujko",
+    "mujhko",
+    "mere",
+    "hamare",
+    "tumhare",
+    "uske",
+    "unke",
+    "ke",
+    "ka",
+    "ki",
+    "ko",
+    "se",
+    "mein",
+    "par",
+    "aur",
+    "ya",
 }
 
 
@@ -107,7 +245,7 @@ def extract_unit(text: str) -> str | None:
     text_lower = text.lower()
     # Use the sorted keys (longest first) for matching
     for key in UNIT_KEYS:
-        if re.search(r'\b' + re.escape(key) + r'\b', text_lower):
+        if re.search(r"\b" + re.escape(key) + r"\b", text_lower):
             return UNIT_ALIASES[key]
     return None
 
@@ -119,7 +257,7 @@ def _preprocess_for_number_extraction(text: str) -> str:
     """
     text_lower = text.lower()
     # Remove "do" when it follows transaction verbs
-    text_lower = re.sub(r'\b(bech|karo|karo|add|sell|buy)\s+do\b', r'\1', text_lower)
+    text_lower = re.sub(r"\b(bech|karo|karo|add|sell|buy)\s+do\b", r"\1", text_lower)
     return text_lower
 
 
@@ -129,45 +267,72 @@ def extract_product_hint(text: str, quantity: float | None, unit: str | None) ->
     Returns the remaining text as product hint.
     """
     text = text.lower()
-    
+
     # Remove quantity patterns
-    text = re.sub(r'\b\d+(?:\.\d+)?\b', '', text)
-    
+    text = re.sub(r"\b\d+(?:\.\d+)?\b", "", text)
+
     # Remove English number words (longer first)
     english_words = [
-        "hundred", "ninety", "eighty", "seventy", "sixty", "fifty", "forty", "thirty", "twenty",
-        "nineteen", "eighteen", "seventeen", "sixteen", "fifteen", "fourteen", "thirteen", "twelve", "eleven",
-        "ten", "nine", "eight", "seven", "six", "five", "four", "three", "two", "one", "zero",
+        "hundred",
+        "ninety",
+        "eighty",
+        "seventy",
+        "sixty",
+        "fifty",
+        "forty",
+        "thirty",
+        "twenty",
+        "nineteen",
+        "eighteen",
+        "seventeen",
+        "sixteen",
+        "fifteen",
+        "fourteen",
+        "thirteen",
+        "twelve",
+        "eleven",
+        "ten",
+        "nine",
+        "eight",
+        "seven",
+        "six",
+        "five",
+        "four",
+        "three",
+        "two",
+        "one",
+        "zero",
     ]
     for word in english_words:
-        text = re.sub(r'\b' + re.escape(word) + r'\b', '', text)
-    
+        text = re.sub(r"\b" + re.escape(word) + r"\b", "", text)
+
     # Remove Hindi number words
     from backend.agent.numbers import HINDI_NUMBERS, HINDI_VARIATIONS
+
     all_hindi = list(HINDI_VARIATIONS.keys()) + list(HINDI_NUMBERS.keys())
     all_hindi.sort(key=len, reverse=True)
     for word in all_hindi:
-        text = re.sub(r'\b' + re.escape(word) + r'\b', '', text)
-    
+        text = re.sub(r"\b" + re.escape(word) + r"\b", "", text)
+
     # Remove unit
     if unit:
-        text = re.sub(r'\b' + re.escape(unit) + r'\b', '', text)
+        text = re.sub(r"\b" + re.escape(unit) + r"\b", "", text)
         # Also remove aliases
         for alias, std in UNIT_ALIASES.items():
             if std == unit:
-                text = re.sub(r'\b' + re.escape(alias) + r'\b', '', text)
-    
+                text = re.sub(r"\b" + re.escape(alias) + r"\b", "", text)
+
     # Remove stop words
     for stop in STOP_WORDS:
-        text = re.sub(r'\b' + re.escape(stop) + r'\b', '', text)
-    
+        text = re.sub(r"\b" + re.escape(stop) + r"\b", "", text)
+
     # Remove punctuation that might interfere with product matching
-    text = re.sub(r'[?।!?,]', '', text)
-    
+    text = re.sub(r"[?।!?,]", "", text)
+
     # Clean up
-    text = re.sub(r'\s+', ' ', text).strip()
-    text = re.sub(r'^[,\s]+|[,\s]+$', '', text)
-    
+    text = re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"^[,\s]+|[,\s]+$", "", text)
+
     return text
 
 
@@ -178,12 +343,12 @@ def classify_intent(text: str) -> tuple[IntentType, float]:
     NO FALLBACK: Only explicit patterns classify intents.
     """
     text_lower = text.lower()
-    
+
     for intent_type, patterns, base_confidence in INTENT_PATTERNS:
         for pattern in patterns:
             if re.search(pattern, text_lower):
                 return intent_type, base_confidence
-    
+
     return IntentType.UNKNOWN, 0.0
 
 
@@ -193,6 +358,7 @@ async def resolve_product(product_hint: str):
     Returns ProductResolutionResult with status and candidates.
     """
     from backend.services.inventory import resolve_product_candidates
+
     return await resolve_product_candidates(product_hint)
 
 
@@ -201,12 +367,12 @@ def calculate_confidence(
     product_name: str | None,
     quantity: float | None,
     unit: str | None,
-    is_ambiguous: bool
+    is_ambiguous: bool,
 ) -> float:
     """Calculate overall confidence score."""
     if intent == IntentType.UNKNOWN:
         return 0.0
-    
+
     # Base confidence per intent type
     base_confidence = {
         IntentType.LOW_STOCK: 0.95,
@@ -216,9 +382,9 @@ def calculate_confidence(
         IntentType.ADD_STOCK: 0.95,
         IntentType.CHECK_STOCK: 0.95,
     }.get(intent, 0.5)
-    
+
     confidence = base_confidence
-    
+
     # Product
     if not product_name:
         # LOW_STOCK and DAILY_SUMMARY don't need product
@@ -226,21 +392,22 @@ def calculate_confidence(
             confidence -= 0.4
     elif is_ambiguous:
         confidence -= 0.2
-    
+
     # Quantity
-    if (
-        not is_valid_quantity(quantity)
-        and intent in [IntentType.RECORD_SALE, IntentType.ADD_STOCK, IntentType.PURCHASE_REMINDER]
-    ):
+    if not is_valid_quantity(quantity) and intent in [
+        IntentType.RECORD_SALE,
+        IntentType.ADD_STOCK,
+        IntentType.PURCHASE_REMINDER,
+    ]:
         confidence -= 0.15  # Reduced penalty
-    
+
     # Unit (required for sale/stock)
     if intent in [IntentType.RECORD_SALE, IntentType.ADD_STOCK]:
         if not unit:
             confidence -= 0.15  # Reduced penalty
         elif unit not in UNIT_ALIASES.values():
             confidence -= 0.2
-    
+
     return max(0.0, min(1.0, confidence))
 
 
@@ -250,14 +417,14 @@ def generate_clarification(
     quantity: float | None,
     unit: str | None,
     is_ambiguous: bool,
-    spoken_product: str | None = None
+    spoken_product: str | None = None,
 ) -> str | None:
     """Generate clarification message for missing/ambiguous info."""
     if intent == IntentType.UNKNOWN:
         return "I didn't understand that. Please try again with a clear command like 'sell 5 kg rice' or 'add 10 kg aata'."
-    
+
     missing = []
-    
+
     if not product_name:
         if spoken_product:
             missing.append(f"product '{spoken_product}' not found")
@@ -265,18 +432,24 @@ def generate_clarification(
             missing.append("product name")
     elif is_ambiguous:
         missing.append(f"which product (did you mean '{spoken_product}'?)")
-    
-    if intent in [IntentType.RECORD_SALE, IntentType.ADD_STOCK, IntentType.PURCHASE_REMINDER]:
+
+    if intent in [
+        IntentType.RECORD_SALE,
+        IntentType.ADD_STOCK,
+        IntentType.PURCHASE_REMINDER,
+    ]:
         if not is_valid_quantity(quantity):
             missing.append("quantity")
         if not unit and intent != IntentType.PURCHASE_REMINDER:
             missing.append("unit (kg, litre, packet, etc.)")
-    
+
     if not missing:
         return None
-    
+
     if intent == IntentType.RECORD_SALE:
-        return f"To record a sale, I need: {', '.join(missing)}. Example: 'sell 5 kg rice'"
+        return (
+            f"To record a sale, I need: {', '.join(missing)}. Example: 'sell 5 kg rice'"
+        )
     elif intent == IntentType.ADD_STOCK:
         return f"To add stock, I need: {', '.join(missing)}. Example: 'add 10 kg aata'"
     elif intent == IntentType.CHECK_STOCK:
@@ -285,13 +458,13 @@ def generate_clarification(
         return f"To create a reminder, I need: {', '.join(missing)}. Example: 'remind me to order 10 kg aata'"
     elif intent == IntentType.LOW_STOCK or intent == IntentType.DAILY_SUMMARY:
         return None  # No extra info needed
-    
+
     return f"Missing: {', '.join(missing)}"
 
 
 class RuleExtractor:
     """Rule-based intent extractor."""
-    
+
     async def extract_async(self, text: str) -> ExtractedIntent:
         """Extract intent from text using rules (async version with DB lookup)."""
         if not text or not text.strip():
@@ -300,56 +473,77 @@ class RuleExtractor:
                 confidence=0.0,
                 clarification="Empty message",
             )
-        
+
         # Classify intent first (on original text)
         intent, _base_conf = classify_intent(text)
-        
+
         # Preprocess text for number extraction (handle "do" as verb)
         text_for_numbers = _preprocess_for_number_extraction(text)
-        
+
         # Extract quantity from preprocessed text
         quantity = normalize_number(text_for_numbers)
-        
+
         # Extract unit from original text
         unit = extract_unit(text)
-        
+
         # Extract product hint from original text
         product_hint = extract_product_hint(text, quantity, unit)
-        
+
         # Resolve product using Phase 1 service (async)
         product_result = await resolve_product(product_hint)
-        
+
         # Extract product info from resolution result
         product_name = product_result.product.name if product_result.product else None
         is_ambiguous = product_result.status == "AMBIGUOUS"
-        
+
         # Calculate confidence
-        confidence = calculate_confidence(intent, product_name, quantity, unit, is_ambiguous)
-        
+        confidence = calculate_confidence(
+            intent, product_name, quantity, unit, is_ambiguous
+        )
+
         # Generate clarification if needed
         clarification = None
-        if confidence < 0.9 or intent == IntentType.UNKNOWN or not product_result.product or product_result.status == "AMBIGUOUS":
+        if (
+            confidence < 0.9
+            or intent == IntentType.UNKNOWN
+            or not product_result.product
+            or product_result.status == "AMBIGUOUS"
+        ):
             clarification = generate_clarification(
-                intent, product_result.product, quantity, unit, is_ambiguous, product_hint
+                intent,
+                product_result.product,
+                quantity,
+                unit,
+                is_ambiguous,
+                product_hint,
             )
-        
+
         # Check required fields - include product_name for ambiguous products even for UNKNOWN intent
         required = REQUIRED_FIELDS.get(intent, [])
         # For ambiguous products with UNKNOWN intent, still check product_name
         if product_result.status == "AMBIGUOUS" and intent == IntentType.UNKNOWN:
             required = list(required) + ["product_name"]
-        
+
         missing = []
         for field in required:
-            if field == "product_name" and not product_result.product or field == "quantity" and not is_valid_quantity(quantity) or field == "unit" and not unit:
+            if (
+                field == "product_name"
+                and not product_result.product
+                or field == "quantity"
+                and not is_valid_quantity(quantity)
+                or field == "unit"
+                and not unit
+            ):
                 missing.append(field)
-        
+
         # For ambiguous products, still return the intent but with clarification
         # Don't downgrade to UNKNOWN
-        
+
         return ExtractedIntent(
             intent=intent,
-            product_name=product_result.product.name if product_result.product else None,
+            product_name=product_result.product.name
+            if product_result.product
+            else None,
             quantity=quantity,
             unit=unit,
             confidence=confidence,
@@ -359,7 +553,7 @@ class RuleExtractor:
             spoken_product_name=product_hint if product_hint else None,
             product_resolution=product_result,
         )
-    
+
     def extract_sync(self, text: str) -> ExtractedIntent:
         """Extract intent from text using rules (sync version with in-memory lookup)."""
         if not text or not text.strip():
@@ -368,49 +562,63 @@ class RuleExtractor:
                 confidence=0.0,
                 clarification="Empty message",
             )
-        
+
         # Classify intent first (on original text)
         intent, _base_conf = classify_intent(text)
-        
+
         # Preprocess text for number extraction (handle "do" as verb)
         text_for_numbers = _preprocess_for_number_extraction(text)
-        
+
         # Extract quantity from preprocessed text
         quantity = normalize_number(text_for_numbers)
-        
+
         # Extract unit from original text
         unit = extract_unit(text)
-        
+
         # Extract product hint from original text
         product_hint = extract_product_hint(text, quantity, unit)
-        
+
         # Resolve product using sync lookup
         product_name, is_ambiguous = resolve_product_sync(product_hint)
-        
+
         # Calculate confidence
-        confidence = calculate_confidence(intent, product_name, quantity, unit, is_ambiguous)
-        
+        confidence = calculate_confidence(
+            intent, product_name, quantity, unit, is_ambiguous
+        )
+
         # Generate clarification if needed
         clarification = None
-        if confidence < 0.9 or intent == IntentType.UNKNOWN or not product_name or is_ambiguous:
+        if (
+            confidence < 0.9
+            or intent == IntentType.UNKNOWN
+            or not product_name
+            or is_ambiguous
+        ):
             clarification = generate_clarification(
                 intent, product_name, quantity, unit, is_ambiguous, product_hint
             )
-        
+
         # Check required fields - include product_name for ambiguous products even for UNKNOWN intent
         required = REQUIRED_FIELDS.get(intent, [])
         # For ambiguous products with UNKNOWN intent, still check product_name
         if is_ambiguous and intent == IntentType.UNKNOWN:
             required = list(required) + ["product_name"]
-        
+
         missing = []
         for field in required:
-            if field == "product_name" and not product_name or field == "quantity" and not is_valid_quantity(quantity) or field == "unit" and not unit:
+            if (
+                field == "product_name"
+                and not product_name
+                or field == "quantity"
+                and not is_valid_quantity(quantity)
+                or field == "unit"
+                and not unit
+            ):
                 missing.append(field)
-        
+
         # For ambiguous products, still return the intent but with clarification
         # Don't downgrade to UNKNOWN
-        
+
         return ExtractedIntent(
             intent=intent,
             product_name=product_name,
@@ -441,8 +649,7 @@ def resolve_product_sync(product_hint: str) -> tuple[str | None, bool]:
     for canonical_name, aliases in TRANSLITERATED_NAMES.items():
         names = [canonical_name.casefold(), *(alias.casefold() for alias in aliases)]
         if hint in names or any(
-            len(hint) >= 3 and (hint in name or name in hint)
-            for name in names
+            len(hint) >= 3 and (hint in name or name in hint) for name in names
         ):
             matches.append(canonical_name)
 

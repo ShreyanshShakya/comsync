@@ -16,12 +16,12 @@ router = APIRouter()
     "/health",
     response_model=HealthResponse,
     summary="Health check",
-    description="Check if the API and database are operational"
+    description="Check if the API and database are operational",
 )
 async def health_check(db: Annotated[Database, Depends(get_db)]):
     """
     Health check endpoint.
-    
+
     Returns service status and database connectivity.
     """
     try:
@@ -32,11 +32,7 @@ async def health_check(db: Annotated[Database, Depends(get_db)]):
         db_status = "disconnected"
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Database unavailable"
+            detail="Database unavailable",
         )
-    
-    return HealthResponse(
-        status="ok",
-        service="shoppy-api",
-        database=db_status
-    )
+
+    return HealthResponse(status="ok", service="shoppy-api", database=db_status)

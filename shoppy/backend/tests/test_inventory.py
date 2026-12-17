@@ -154,6 +154,7 @@ class TestLowStockDetection:
 
         # Make a product low stock by selling
         from backend.services.transactions import record_sale
+
         await record_sale("Tea", 7, "kg")  # Leaves 1kg, threshold is 2
 
         low_stock = await get_low_stock_products()

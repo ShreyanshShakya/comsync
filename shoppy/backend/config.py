@@ -17,8 +17,7 @@ class Settings(BaseSettings):
 
     # Database
     database_path: Path = Field(
-        default=Path("./data/shoppy.db"),
-        description="Path to SQLite database file"
+        default=Path("./data/shoppy.db"), description="Path to SQLite database file"
     )
 
     # Server
@@ -26,18 +25,33 @@ class Settings(BaseSettings):
     port: int = Field(default=8000, description="Server port")
 
     # Explicit browser origins; same-origin deployments need no CORS entry.
-    cors_origins: list[str] = Field(default_factory=list, description="Allowed browser origins")
+    cors_origins: list[str] = Field(
+        default_factory=list, description="Allowed browser origins"
+    )
 
-    # OpenRouter LLM
-    openrouter_api_key: str | None = Field(default=None, description="OpenRouter API key")
-    openrouter_model: str = Field(default="openai/gpt-4o-mini", description="OpenRouter model")
-    openrouter_timeout: float = Field(default=10.0, description="LLM request timeout (seconds)")
+    # NVIDIA NIM LLM
+    nvidia_api_key: str | None = Field(
+        default=None, description="NVIDIA API key for hosted NIM inference"
+    )
+    nvidia_model: str = Field(
+        default="nvidia/nemotron-3-ultra-550b-a55b",
+        description="NVIDIA NIM model identifier",
+    )
+    nvidia_base_url: str = Field(
+        default="https://integrate.api.nvidia.com/v1",
+        description="NVIDIA NIM OpenAI-compatible API base URL",
+    )
+    nvidia_timeout: float = Field(
+        default=60.0, description="NVIDIA NIM request timeout in seconds"
+    )
 
     # Timezone
     timezone: str = Field(default="Asia/Kolkata", description="Application timezone")
 
     # Demo
-    seed_demo_on_empty: bool = Field(default=True, description="Seed demo data on empty database")
+    seed_demo_on_empty: bool = Field(
+        default=True, description="Seed demo data on empty database"
+    )
 
 
 settings = Settings()

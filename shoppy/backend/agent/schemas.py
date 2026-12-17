@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class IntentType(str, Enum):
     """Supported intent types."""
+
     RECORD_SALE = "RECORD_SALE"
     ADD_STOCK = "ADD_STOCK"
     CHECK_STOCK = "CHECK_STOCK"
@@ -19,6 +20,7 @@ class IntentType(str, Enum):
 
 class ProductResolutionStatus(str, Enum):
     """Product resolution status."""
+
     FOUND = "FOUND"
     NOT_FOUND = "NOT_FOUND"
     AMBIGUOUS = "AMBIGUOUS"
@@ -26,8 +28,9 @@ class ProductResolutionStatus(str, Enum):
 
 class ProductCandidate(BaseModel):
     """A candidate product match."""
+
     model_config = ConfigDict(extra="forbid")
-    
+
     name: str
     hindi_name: str | None = None
     category: str | None = None
@@ -35,8 +38,9 @@ class ProductCandidate(BaseModel):
 
 class Product(BaseModel):
     """Product information for resolution results."""
+
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
-    
+
     product_id: int
     name: str
     hindi_name: str | None = None
@@ -47,7 +51,7 @@ class Product(BaseModel):
     selling_price: float
     created_at: str
     updated_at: str
-    
+
     @property
     def is_low_stock(self) -> bool:
         """Check if product is at or below low stock threshold."""
@@ -56,8 +60,9 @@ class Product(BaseModel):
 
 class ProductResolutionResult(BaseModel):
     """Result of product resolution with ambiguity information."""
+
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
-    
+
     status: Literal["FOUND", "NOT_FOUND", "AMBIGUOUS"]
     product: Optional["Product"] = None
     candidates: list["ProductCandidate"] = Field(default_factory=list)
@@ -67,11 +72,12 @@ class ProductResolutionResult(BaseModel):
 class ExtractedIntent(BaseModel):
     """
     Structured intent extracted from user message.
-    
+
     Both LLM and rule engine must return this schema.
     """
+
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
-    
+
     intent: IntentType
     product_name: str | None = None
     quantity: float | None = None
@@ -81,7 +87,9 @@ class ExtractedIntent(BaseModel):
     clarification: str | None = None
     extraction_method: Literal["llm", "rules", "llm+rules", "none"] = "none"
     spoken_product_name: str | None = None  # Original spoken form
-    product_resolution: Optional["ProductResolutionResult"] = None  # Detailed resolution info
+    product_resolution: Optional["ProductResolutionResult"] = (
+        None  # Detailed resolution info
+    )
 
 
 # Required fields per intent type

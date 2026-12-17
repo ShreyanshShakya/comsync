@@ -11,6 +11,7 @@ from backend.database.db import get_database
 @dataclass
 class ProductSales:
     """Sales breakdown for a single product."""
+
     product_id: int
     product_name: str
     category: str | None
@@ -23,6 +24,7 @@ class ProductSales:
 @dataclass
 class DailySummary:
     """Daily sales summary."""
+
     date: str
     total_sales_amount: float
     total_transactions: int
@@ -141,7 +143,9 @@ async def get_daily_summary(target_date: date | None = None) -> DailySummary:
     )
 
 
-async def get_sales_by_date_range(start_date: date, end_date: date) -> list[DailySummary]:
+async def get_sales_by_date_range(
+    start_date: date, end_date: date
+) -> list[DailySummary]:
     """Get daily summaries for a date range."""
     summaries = []
     current = start_date

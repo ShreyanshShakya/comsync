@@ -1,4 +1,4 @@
-"""OpenRouter LLM client for intent extraction."""
+"""NVIDIA NIM client for intent extraction."""
 
 import json
 import logging
@@ -13,28 +13,29 @@ logger = logging.getLogger(__name__)
 
 
 class LLMExtractor:
-    """OpenRouter API client for structured intent extraction."""
-    
+    """NVIDIA NIM API client for structured intent extraction."""
+
     def __init__(self):
-        self.api_key = settings.openrouter_api_key
-        self.model = settings.openrouter_model
-        self.timeout = settings.openrouter_timeout
-        self.base_url = "https://openrouter.ai/api/v1"
-    
+        self.api_key = settings.nvidia_api_key
+        self.model = settings.nvidia_model
+        self.timeout = settings.nvidia_timeout
+        self.base_url = settings.nvidia_base_url.rstrip("/")
+
     def is_configured(self) -> bool:
-        """Check if LLM is configured."""
-        return bool(self.api_key and self.model)
-    
+        """Check whether NVIDIA NIM credentials and model are configured."""
+        return bool(self.api_key and self.model and self.base_url)
+
     async def extract(self, text: str) -> ExtractedIntent | None:
         """
-        Extract intent using LLM.
-        
-        Returns None on any failure (triggers rule fallback).
+        Extract intent using NVIDIA NIM.
+
+        Returns None on any transport, provider, parsing, or validation failure
+        so the caller can safely fall back to the deterministic rule extractor.
         """
         if not self.is_configured():
-            logger.debug("LLM not configured (missing API key or model)")
+            logger.debug("NVIDIA NIM not configured (missing API key or model)")
             return None
-        
+
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as client:
                 resp = await client.post(
@@ -42,75 +43,112 @@ class LLMExtractor:
                     headers={
                         "Authorization": f"Bearer {self.api_key}",
                         "Content-Type": "application/json",
+                        "Accept": "application/json",
                     },
                     json={
                         "model": self.model,
                         "messages": [
                             {"role": "system", "content": self._get_system_prompt()},
-                            {"role": "user", "content": text}
+                            {"role": "user", "content": text},
                         ],
-                        "response_format": {"type": "json_object"},
                         "temperature": 0.1,
                         "max_tokens": 500,
-                    }
+                        "reasoning_effort": "none",
+                        "stream": False,
+                    },
                 )
-                
-                # Handle HTTP errors
+
                 if resp.status_code == 429:
-                    logger.warning("OpenRouter rate limit (429)")
+                    logger.warning("NVIDIA NIM rate limit (429)")
                     return None
-                
+
                 resp.raise_for_status()
                 try:
                     data = resp.json()
-                except json.JSONDecodeError as e:
-                    logger.warning(f"Invalid JSON response from OpenRouter: {e}")
+                except (json.JSONDecodeError, ValueError) as exc:
+                    logger.warning(
+                        "Invalid JSON response envelope from NVIDIA NIM: %s", exc
+                    )
                     return None
 
-                # Validate the response envelope before reading nested fields.
                 if not isinstance(data, dict):
-                    logger.warning("Unexpected response format from OpenRouter")
+                    logger.warning("Unexpected NVIDIA NIM response format")
                     return None
+
                 choices = data.get("choices")
-                if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
-                    logger.warning("OpenRouter response did not contain a valid choice")
+                if (
+                    not isinstance(choices, list)
+                    or not choices
+                    or not isinstance(choices[0], dict)
+                ):
+                    logger.warning("NVIDIA NIM response did not contain a valid choice")
                     return None
+
                 message = choices[0].get("message")
                 if not isinstance(message, dict):
-                    logger.warning("OpenRouter response did not contain a valid message")
+                    logger.warning(
+                        "NVIDIA NIM response did not contain a valid message"
+                    )
                     return None
-                content = message.get("content", "")
-                if not content:
-                    logger.warning("Empty response from LLM")
+
+                content = message.get("content")
+                if not isinstance(content, str) or not content.strip():
+                    logger.warning("NVIDIA NIM returned empty assistant content")
                     return None
-                
-                # Parse JSON
-                try:
-                    parsed = json.loads(content)
-                except json.JSONDecodeError as e:
-                    logger.warning(f"Invalid JSON from LLM: {e}")
+
+                parsed = self._parse_json_content(content)
+                if parsed is None:
+                    logger.warning(
+                        "NVIDIA NIM returned content that was not valid JSON"
+                    )
                     return None
-                
-                # Validate with Pydantic
+
                 try:
                     intent = ExtractedIntent.model_validate(parsed)
-                    intent.extraction_method = "llm"
-                    return intent
-                except ValidationError as e:
-                    logger.warning(f"Invalid intent schema from LLM: {e}")
+                except ValidationError as exc:
+                    logger.warning("Invalid intent schema from NVIDIA NIM: %s", exc)
                     return None
-                    
+
+                intent.extraction_method = "llm"
+                return intent
+
         except httpx.TimeoutException:
-            logger.warning("OpenRouter request timeout")
+            logger.warning("NVIDIA NIM request timed out")
             return None
-        except httpx.HTTPStatusError as e:
-            logger.warning(f"OpenRouter HTTP error: {e.response.status_code}")
+        except httpx.HTTPStatusError as exc:
+            logger.warning("NVIDIA NIM HTTP error: %s", exc.response.status_code)
             return None
-        except httpx.RequestError as e:
-            logger.warning(f"OpenRouter network error: {e}")
+        except httpx.RequestError as exc:
+            logger.warning("NVIDIA NIM network error: %s", exc)
             return None
-    
+
+    @staticmethod
+    def _parse_json_content(content: str) -> dict | None:
+        """Parse a JSON object, tolerating a surrounding Markdown code fence."""
+        candidate = content.strip()
+        if candidate.startswith("```"):
+            lines = candidate.splitlines()
+            if len(lines) >= 3 and lines[-1].strip() == "```":
+                candidate = "\n".join(lines[1:-1]).strip()
+
+        try:
+            parsed = json.loads(candidate)
+        except json.JSONDecodeError:
+            # Some reasoning-enabled model gateways may prepend text. Only
+            # accept a single complete JSON object; never infer missing fields.
+            start = candidate.find("{")
+            end = candidate.rfind("}")
+            if start < 0 or end <= start:
+                return None
+            try:
+                parsed = json.loads(candidate[start : end + 1])
+            except json.JSONDecodeError:
+                return None
+
+        return parsed if isinstance(parsed, dict) else None
+
     def _get_system_prompt(self) -> str:
         """Get the system prompt for structured extraction."""
         from backend.agent.prompts import SYSTEM_PROMPT
+
         return SYSTEM_PROMPT

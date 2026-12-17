@@ -26,7 +26,7 @@ class Database:
         self._pool = await aiosqlite.connect(
             self.db_path,
             timeout=30.0,
-            isolation_level=None  # Autocommit mode for explicit transactions
+            isolation_level=None,  # Autocommit mode for explicit transactions
         )
         # Enable row factory for named column access
         self._pool.row_factory = aiosqlite.Row
@@ -99,8 +99,26 @@ class Database:
         schema_path = Path(__file__).parent / "schema.sql"
         schema_sql = schema_path.read_text(encoding="utf-8")
 
-        # Use executescript to handle multiple statements including triggers
+        # Use executescript to handle multiple statements including triggers.
         await self._pool.executescript(schema_sql)
+
+        # Migrate existing databases without affecting previously recorded sales.
+        async with self._pool.execute("PRAGMA table_info(transactions)") as cursor:
+            columns = {row["name"] for row in await cursor.fetchall()}
+        if "request_id" not in columns:
+            await self._pool.execute(
+                "ALTER TABLE transactions ADD COLUMN request_id TEXT"
+            )
+        if "request_fingerprint" not in columns:
+            await self._pool.execute(
+                "ALTER TABLE transactions ADD COLUMN request_fingerprint TEXT"
+            )
+        await self._pool.execute(
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_request_id
+            ON transactions(request_id) WHERE request_id IS NOT NULL
+            """
+        )
 
 
 # Global database instance
@@ -137,6 +155,7 @@ async def seed_demo_data_if_empty() -> None:
     count = await db.fetchone("SELECT COUNT(*) as cnt FROM products")
     if count and count["cnt"] == 0:
         from backend.database.seed import seed_demo_data
+
         await seed_demo_data()
 
 
