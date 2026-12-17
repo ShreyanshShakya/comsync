@@ -272,7 +272,10 @@ async def test_repeated_chat_request_id_records_sale_once(
     assert first.status_code == second.status_code == 200
     assert first.json()["success"] is True
     assert second.json()["success"] is True
-    assert first.json()["data"]["transaction_id"] == second.json()["data"]["transaction_id"]
+    assert (
+        first.json()["data"]["transaction_id"]
+        == second.json()["data"]["transaction_id"]
+    )
     assert after.quantity == before.quantity - 1
 
 
