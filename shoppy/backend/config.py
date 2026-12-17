@@ -29,15 +29,20 @@ class Settings(BaseSettings):
         default_factory=list, description="Allowed browser origins"
     )
 
-    # OpenRouter LLM
-    openrouter_api_key: str | None = Field(
-        default=None, description="OpenRouter API key"
+    # NVIDIA NIM LLM
+    nvidia_api_key: str | None = Field(
+        default=None, description="NVIDIA API key for hosted NIM inference"
     )
-    openrouter_model: str = Field(
-        default="openai/gpt-4o-mini", description="OpenRouter model"
+    nvidia_model: str = Field(
+        default="nvidia/nemotron-3-ultra-550b-a55b",
+        description="NVIDIA NIM model identifier",
     )
-    openrouter_timeout: float = Field(
-        default=10.0, description="LLM request timeout (seconds)"
+    nvidia_base_url: str = Field(
+        default="https://integrate.api.nvidia.com/v1",
+        description="NVIDIA NIM OpenAI-compatible API base URL",
+    )
+    nvidia_timeout: float = Field(
+        default=60.0, description="NVIDIA NIM request timeout in seconds"
     )
 
     # Timezone
