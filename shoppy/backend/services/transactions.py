@@ -141,7 +141,8 @@ async def record_sale(
                     message=(
                         f"Sale was already recorded: {existing['quantity']} "
                         f"{current_product.unit} of {existing['product_name']}. "
-                        f"Current stock: {current_product.quantity} {current_product.unit}"
+                        f"Current stock: {current_product.quantity} "
+                        f"{current_product.unit}"
                     ),
                 )
 
