@@ -7,6 +7,7 @@ import pytest
 from backend.agent.extractor import extract_intent, extract_intent_sync
 from backend.agent.llm import LLMExtractor
 from backend.agent.schemas import ExtractedIntent, IntentType
+from backend.agent.prompts import SYSTEM_PROMPT
 
 
 class TestExtractorSync:
@@ -206,6 +207,41 @@ class TestLLMExtractor:
             
             result = await llm.extract("sell 5 kg rice")
             assert result is None
+
+
+class TestASRInterpretation:
+    """Test cautious interpretation of speech-recognition transcripts."""
+
+    def test_prompt_documents_contextual_asr_correction(self):
+        assert '"cell 10 kg rice"' in SYSTEM_PROMPT
+        assert "Do not treat every occurrence of" in SYSTEM_PROMPT
+        assert "Ask for clarification" in SYSTEM_PROMPT
+
+    def test_rules_do_not_guess_cell_means_sell(self):
+        result = extract_intent_sync("cell 10 kg rice")
+        assert result.intent == IntentType.UNKNOWN
+
+    @pytest.mark.asyncio
+    async def test_llm_can_interpret_cell_as_sell_with_context(self, async_seeded_db):
+        with patch("backend.agent.llm.LLMExtractor.is_configured", return_value=True):
+            with patch("backend.agent.llm.LLMExtractor.extract") as mock_llm:
+                mock_llm.return_value = ExtractedIntent(
+                    intent=IntentType.RECORD_SALE,
+                    product_name="Rice",
+                    quantity=10.0,
+                    unit="kg",
+                    confidence=0.96,
+                    missing_fields=[],
+                    extraction_method="llm",
+                    spoken_product_name="rice",
+                )
+                result = await extract_intent("cell 10 kg rice")
+
+        assert result.intent == IntentType.RECORD_SALE
+        assert result.product_name == "Rice"
+        assert result.quantity == 10.0
+        assert result.unit == "kg"
+        assert result.extraction_method == "llm"
 
 
 class TestExtractorIntegration:
