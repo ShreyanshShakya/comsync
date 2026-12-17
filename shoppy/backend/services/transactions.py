@@ -97,7 +97,7 @@ async def record_sale(
     fingerprint = hashlib.sha256(
         json.dumps(
             {
-                "product_name": product.name.casefold(),
+                "product_name": resolution.product.name.casefold(),
                 "quantity": float(quantity),
                 "unit": unit.casefold(),
             },
@@ -128,7 +128,12 @@ async def record_sale(
                         success=False,
                         error="This request ID has already been used for a different sale.",
                     )
-                current_product = _row_to_product(existing)
+                product_cursor = await conn.execute(
+                    "SELECT * FROM products WHERE product_id = ?",
+                    (existing["product_id"],),
+                )
+                product_row = await product_cursor.fetchone()
+                current_product = _row_to_product(product_row)
                 original_transaction = _row_to_transaction(
                     existing, existing["product_name"]
                 )
@@ -138,9 +143,8 @@ async def record_sale(
                     product=current_product,
                     message=(
                         f"Sale was already recorded: {existing['quantity']} "
-                        f"{existing['current_unit']} of {existing['product_name']}. "
-                        f"Current stock: {existing['current_quantity']} "
-                        f"{existing['current_unit']}"
+                        f"{current_product.unit} of {existing['product_name']}. "
+                        f"Current stock: {current_product.quantity} {current_product.unit}"
                     ),
                 )
 
