@@ -88,15 +88,17 @@ source .venv/bin/activate
 
 ### 2. Install dependencies
 
+Install the runtime dependencies from the manifest:
+
 ```bash
 python -m pip install --upgrade pip
-python -m pip install fastapi "uvicorn[standard]" aiosqlite pydantic pydantic-settings httpx
+python -m pip install -r requirements.txt
 ```
 
-For development and tests:
+For development and tests, install the development manifest instead. It includes the runtime dependencies:
 
 ```bash
-python -m pip install pytest pytest-asyncio ruff
+python -m pip install -r requirements-dev.txt
 ```
 
 ### 3. Configure environment variables
@@ -124,7 +126,7 @@ NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
 NVIDIA_TIMEOUT=60.0
 
 DATABASE_PATH=./data/shoppy.db
-HOST=127.0.0.1
+HOST=0.0.0.0
 PORT=8000
 TIMEZONE=Asia/Kolkata
 SEED_DEMO_ON_EMPTY=true
@@ -132,7 +134,7 @@ SEED_DEMO_ON_EMPTY=true
 
 Get an NVIDIA API key from the [NVIDIA Developer Platform](https://build.nvidia.com/). API availability, rate limits, and any applicable usage charges are controlled by NVIDIA.
 
-**Security:** Never commit your `.env` file or share a personal API key. The repository's `.gitignore` excludes environment-specific files and allows `.env.example`.
+**Security:** Never commit your `.env` file or share a personal API key. The repository-root `.gitignore` excludes environment-specific files and allows `.env.example`.
 
 ## Run Shoppy
 
@@ -172,6 +174,8 @@ You can also open the **Dashboard** view to inspect today's metrics, inventory, 
 For voice input, allow microphone access when prompted. Select the appropriate recognition language in the interface. If the browser does not support speech recognition or microphone access is unavailable, use the text input.
 
 ## API overview
+
+For endpoint details, request/response schemas, examples, query parameters, idempotency behavior, and error codes, see the [API reference](docs/API.md). For component responsibilities, request flow, data model, transaction safety, and configuration, see the [architecture guide](docs/ARCHITECTURE.md). Developers extending Shoppy should start with the [developer guide](docs/DEVELOPMENT.md), which documents how to add intents, services, endpoints, database changes, and tests safely.
 
 The FastAPI application exposes these endpoints:
 
@@ -220,6 +224,12 @@ python -m ruff format --check backend
 ```text
 shoppy/
 ├── .env.example
+├── requirements.txt
+├── requirements-dev.txt
+├── docs/
+│   ├── API.md
+│   ├── ARCHITECTURE.md
+│   └── DEVELOPMENT.md
 └── backend/
     ├── agent/       # Intent schemas, rule extraction, optional NVIDIA client
     ├── api/         # FastAPI app, schemas, and route handlers
