@@ -30,6 +30,8 @@ CREATE TABLE IF NOT EXISTS transactions (
     quantity REAL NOT NULL,
     unit_price REAL NOT NULL DEFAULT 0,
     total_amount REAL NOT NULL DEFAULT 0,
+    request_id TEXT,
+    request_fingerprint TEXT,
     timestamp DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (product_id) REFERENCES products(product_id) ON DELETE RESTRICT
 );
@@ -37,6 +39,8 @@ CREATE TABLE IF NOT EXISTS transactions (
 CREATE INDEX IF NOT EXISTS idx_transactions_product ON transactions(product_id);
 CREATE INDEX IF NOT EXISTS idx_transactions_type ON transactions(transaction_type);
 CREATE INDEX IF NOT EXISTS idx_transactions_timestamp ON transactions(timestamp);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_request_id
+    ON transactions(request_id) WHERE request_id IS NOT NULL;
 
 -- Purchase Reminders table
 CREATE TABLE IF NOT EXISTS purchase_reminders (
