@@ -126,7 +126,7 @@ NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
 NVIDIA_TIMEOUT=60.0
 
 DATABASE_PATH=./data/shoppy.db
-HOST=127.0.0.1
+HOST=0.0.0.0
 PORT=8000
 TIMEZONE=Asia/Kolkata
 SEED_DEMO_ON_EMPTY=true
@@ -134,7 +134,7 @@ SEED_DEMO_ON_EMPTY=true
 
 Get an NVIDIA API key from the [NVIDIA Developer Platform](https://build.nvidia.com/). API availability, rate limits, and any applicable usage charges are controlled by NVIDIA.
 
-**Security:** Never commit your `.env` file or share a personal API key. The repository's `.gitignore` excludes environment-specific files and allows `.env.example`.
+**Security:** Never commit your `.env` file or share a personal API key. The repository-root `.gitignore` excludes environment-specific files and allows `.env.example`.
 
 ## Run Shoppy
 
@@ -224,6 +224,12 @@ python -m ruff format --check backend
 ```text
 shoppy/
 ├── .env.example
+├── requirements.txt
+├── requirements-dev.txt
+├── docs/
+│   ├── API.md
+│   ├── ARCHITECTURE.md
+│   └── DEVELOPMENT.md
 └── backend/
     ├── agent/       # Intent schemas, rule extraction, optional NVIDIA client
     ├── api/         # FastAPI app, schemas, and route handlers
