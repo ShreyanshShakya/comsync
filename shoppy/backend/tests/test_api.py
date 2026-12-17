@@ -280,11 +280,15 @@ async def test_repeated_chat_request_id_records_sale_once(
 async def test_chat_request_id_cannot_be_reused_for_different_sale(
     api_app, seeded_db, monkeypatch
 ):
+    extraction_count = 0
+
     async def fake_extract_intent(_message):
+        nonlocal extraction_count
+        extraction_count += 1
         return ExtractedIntent(
             intent=IntentType.RECORD_SALE,
             product_name="Tea",
-            quantity=2,
+            quantity=2 if extraction_count == 1 else 3,
             unit="kg",
             confidence=1.0,
             extraction_method="rules",
@@ -300,7 +304,7 @@ async def test_chat_request_id_cannot_be_reused_for_different_sale(
         )
         second = await client.post(
             "/api/chat",
-            json={"message": "sell 2 kg tea", "request_id": "sale-request-002"},
+            json={"message": "sell 3 kg tea", "request_id": "sale-request-002"},
         )
 
     after = await find_product_by_name("Tea")
